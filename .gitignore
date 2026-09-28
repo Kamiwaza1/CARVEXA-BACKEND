@@ -1,0 +1,18 @@
+# macOS / Office
+.DS_Store
+~$*
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.executed.ipynb
+.venv/
+
+# Logs
+*.log
+
+# Scraped data and trained models: large, regenerable, and the listings contain
+# seller names and license plates. Remove these lines if you do want them in git.
+data/
+models/
