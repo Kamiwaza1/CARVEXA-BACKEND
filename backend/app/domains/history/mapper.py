@@ -1,0 +1,31 @@
+"""DTO <-> domain conversion for history. The controller is the only caller."""
+from app.domains.history.domain import HistoryEntry
+from app.domains.history.dto import HistoryEntryResponse, HistoryListResponse
+
+
+def to_response(entry: HistoryEntry) -> HistoryEntryResponse:
+    return HistoryEntryResponse(
+        id=entry.id,
+        created_at=entry.created_at,
+        brand=entry.spec.brand,
+        model=entry.spec.model,
+        year=entry.spec.year,
+        mileage_km=entry.spec.mileage_km,
+        fuel=entry.spec.fuel,
+        transmission=entry.spec.transmission,
+        body=entry.spec.body,
+        energy_label=entry.spec.energy_label,
+        num_options=entry.spec.num_options,
+        power_kw=entry.spec.power_kw,
+        doors=entry.spec.doors,
+        estimated_price_eur=entry.estimate.price_eur,
+        range_low_eur=entry.estimate.low_eur,
+        range_high_eur=entry.estimate.high_eur,
+        warnings=list(entry.estimate.warnings),
+        model_version=entry.estimate.model_version,
+    )
+
+
+def to_list_response(entries: list[HistoryEntry]) -> HistoryListResponse:
+    items = [to_response(e) for e in entries]
+    return HistoryListResponse(items=items, count=len(items))

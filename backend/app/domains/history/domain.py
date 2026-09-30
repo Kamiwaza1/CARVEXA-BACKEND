@@ -1,0 +1,17 @@
+"""History domain: a past pricing estimate, kept so it can be looked up again later.
+
+Reuses pricing's CarSpec/PriceEstimate as the vocabulary for what was asked and what came
+back — a history entry is just those two, plus when it happened and an id.
+"""
+from dataclasses import dataclass
+from datetime import datetime
+
+from app.domains.pricing.domain import CarSpec, PriceEstimate
+
+
+@dataclass(frozen=True)
+class HistoryEntry:
+    id: int
+    created_at: datetime
+    spec: CarSpec
+    estimate: PriceEstimate

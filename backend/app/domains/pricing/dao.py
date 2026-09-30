@@ -1,6 +1,10 @@
-"""Turns a CarSpec into the exact feature row the model was trained on.
+"""Data access layer for pricing: the only code that talks to the trained model artifact.
 
-Must stay in sync with the feature engineering in notebooks/car_price_model.ipynb.
+There is no database here — the "data source" is the joblib artifact `infrastructure/
+model_store.py` loads at startup. `build_features` must stay in sync with the feature
+engineering in notebooks/car_price_model.ipynb; it is a module-level function (not just a
+method) so it can be unit-tested directly, the same way a query method on a repository
+would be tested against a fixture, without going through the full repository object.
 """
 import pandas as pd
 
@@ -73,3 +77,25 @@ def build_features(spec: CarSpec, artifact: ModelArtifact) -> tuple[pd.DataFrame
         "doors": spec.doors,
     }
     return pd.DataFrame([row]), warnings
+
+
+class PricingRepository:
+    """Everything the pricing service needs from the model artifact, behind one interface
+    — if pricing data ever moves to a real database, this is the only class that changes."""
+
+    def __init__(self, artifact: ModelArtifact):
+        self._artifact = artifact
+
+    @property
+    def train_years(self) -> tuple[int, ...]:
+        return self._artifact.train_years
+
+    @property
+    def version(self) -> str:
+        return self._artifact.version
+
+    def predict(self, spec: CarSpec) -> tuple[float, list[str]]:
+        """Builds the model's feature row for spec and predicts. Returns (price_eur,
+        warnings), where warnings flags things like an unrecognised brand or model."""
+        features, warnings = build_features(spec, self._artifact)
+        return self._artifact.predict_price(features), warnings

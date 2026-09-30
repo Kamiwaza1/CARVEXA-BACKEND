@@ -1,8 +1,6 @@
-from typing import Self
-
+"""Pydantic models for the catalog API. Pure data; see mapper.py for the domain conversion."""
 from pydantic import BaseModel, Field
 
-from app.domains.catalog.service import Catalog
 from app.domains.pricing.domain import Body, EnergyLabel, Fuel, Transmission
 
 
@@ -18,14 +16,3 @@ class CatalogResponse(BaseModel):
     transmissions: list[Transmission]
     bodies: list[Body]
     energy_labels: list[EnergyLabel]
-
-    @classmethod
-    def from_domain(cls, catalog: Catalog) -> Self:
-        return cls(
-            brands=[BrandModelsResponse(brand=b.brand, models=list(b.models)) for b in catalog.brands],
-            years=list(catalog.years),
-            fuels=list(Fuel),
-            transmissions=list(Transmission),
-            bodies=list(Body),
-            energy_labels=list(EnergyLabel),
-        )

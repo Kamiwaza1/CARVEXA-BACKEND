@@ -1,13 +1,10 @@
+"""Health has no domain/service/dao layer: it has no business logic of its own, just an
+app.state read, so those layers would be empty ceremony here."""
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
+
+from app.domains.health.dto import HealthResponse
 
 router = APIRouter(tags=["health"])
-
-
-class HealthResponse(BaseModel):
-    status: str
-    model_loaded: bool
-    model_version: str | None = None
 
 
 @router.get("/health", response_model=HealthResponse)

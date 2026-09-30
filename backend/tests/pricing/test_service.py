@@ -1,5 +1,5 @@
+from app.domains.pricing.dao import PricingRepository, build_features
 from app.domains.pricing.domain import CarSpec, Fuel, Transmission
-from app.domains.pricing.features import build_features
 from app.domains.pricing.service import PricingService
 
 
@@ -9,8 +9,12 @@ def spec(**kw) -> CarSpec:
     return CarSpec(**{**base, **kw})
 
 
+def make_service(artifact, range_pct: float = 0.10) -> PricingService:
+    return PricingService(PricingRepository(artifact), range_pct)
+
+
 def test_estimate_and_range(artifact):
-    est = PricingService(artifact, range_pct=0.10).estimate(spec())
+    est = make_service(artifact).estimate(spec())
     assert est.price_eur == 20_000
     assert (est.low_eur, est.high_eur) == (18_000, 22_000)
     assert est.warnings == ()
@@ -18,7 +22,7 @@ def test_estimate_and_range(artifact):
 
 
 def test_year_outside_training_data_warns(artifact):
-    est = PricingService(artifact, 0.10).estimate(spec(year=2019))
+    est = make_service(artifact).estimate(spec(year=2019))
     assert any("2019" in w for w in est.warnings)
 
 

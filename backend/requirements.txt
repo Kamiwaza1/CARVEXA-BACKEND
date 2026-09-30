@@ -2,6 +2,7 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic>=2.8
 pydantic-settings>=2.4
+sqlalchemy>=2.0
 
 # Must match the versions the model artifact was trained/saved with (see notebooks/car_price_model.ipynb)
 scikit-learn==1.9.1

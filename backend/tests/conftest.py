@@ -36,9 +36,13 @@ def artifact() -> ModelArtifact:
 
 
 @pytest.fixture
-def client(artifact) -> TestClient:
-    app = create_app(Settings(model_path="/nonexistent.joblib"))
-    with TestClient(app) as c:  # lifespan has run (and found no model file); inject the stub
+def client(artifact, tmp_path) -> TestClient:
+    # a real (temp, per-test) sqlite file, not :memory: — an in-memory db is scoped to a
+    # single connection, and each request opens its own, so writes from one request
+    # wouldn't be visible to the next.
+    db_path = tmp_path / "test.db"
+    app = create_app(Settings(model_path="/nonexistent.joblib", database_url=f"sqlite:///{db_path}"))
+    with TestClient(app) as c:  # lifespan has run (found no model file, but did set up the db)
         app.state.artifact = artifact
         yield c
 

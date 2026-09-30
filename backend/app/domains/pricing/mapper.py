@@ -1,0 +1,17 @@
+"""DTO <-> domain conversion for pricing. The controller is the only caller."""
+from app.domains.pricing.domain import CarSpec, PriceEstimate
+from app.domains.pricing.dto import CarSpecRequest, PriceEstimateResponse
+
+
+def to_domain(dto: CarSpecRequest) -> CarSpec:
+    return CarSpec(**dto.model_dump())
+
+
+def to_response(estimate: PriceEstimate) -> PriceEstimateResponse:
+    return PriceEstimateResponse(
+        estimated_price_eur=estimate.price_eur,
+        range_low_eur=estimate.low_eur,
+        range_high_eur=estimate.high_eur,
+        warnings=list(estimate.warnings),
+        model_version=estimate.model_version,
+    )

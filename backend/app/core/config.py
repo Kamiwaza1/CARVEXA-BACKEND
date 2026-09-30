@@ -22,6 +22,11 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 
+    # SQLAlchemy connection string. SQLite by default so the API runs with zero setup;
+    # point this at Postgres in production (e.g. postgresql+psycopg://user:pass@host/db) —
+    # the ORM code doesn't change, only this string and the driver installed.
+    database_url: str = f"sqlite:///{REPO_ROOT / 'backend' / 'carprice.db'}"
+
 
 @lru_cache
 def get_settings() -> Settings:

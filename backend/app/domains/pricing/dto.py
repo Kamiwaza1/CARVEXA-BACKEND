@@ -1,21 +1,14 @@
 """Pydantic models for the pricing API (presentation layer).
 
-Requests are validated strictly (unknown fields rejected, ranges enforced); the response
-model documents exactly what clients can rely on.
+Pure data — no conversion logic. DTO <-> domain conversion lives in mapper.py so this
+module can be read as "what the wire format looks like" on its own.
 """
 from datetime import date
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.domains.pricing.domain import (
-    Body,
-    CarSpec,
-    EnergyLabel,
-    Fuel,
-    PriceEstimate,
-    Transmission,
-)
+from app.domains.pricing.domain import Body, EnergyLabel, Fuel, Transmission
 
 MIN_YEAR = 2000
 
@@ -61,9 +54,6 @@ class CarSpecRequest(BaseModel):
             raise ValueError(f"year cannot be later than {date.today().year + 1}")
         return v
 
-    def to_domain(self) -> CarSpec:
-        return CarSpec(**self.model_dump())
-
 
 class PriceEstimateResponse(BaseModel):
     estimated_price_eur: int = Field(description="Point estimate of the asking price")
@@ -75,13 +65,3 @@ class PriceEstimateResponse(BaseModel):
         description="Reasons the estimate may be unreliable (unknown model, year outside training data)",
     )
     model_version: str
-
-    @classmethod
-    def from_domain(cls, estimate: PriceEstimate) -> Self:
-        return cls(
-            estimated_price_eur=estimate.price_eur,
-            range_low_eur=estimate.low_eur,
-            range_high_eur=estimate.high_eur,
-            warnings=list(estimate.warnings),
-            model_version=estimate.model_version,
-        )

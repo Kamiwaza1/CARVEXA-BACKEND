@@ -1,3 +1,5 @@
+import os
+
 import requests
 import pandas as pd
 import time
@@ -13,9 +15,25 @@ LIMIT_PER_PAGE = 30
 # that, we split the search into year/price "buckets" small enough to stay
 # under this cap, instead of paginating one giant query.
 MAX_OFFSET = 2000
+OUTPUT_PATH = 'data/raw/marktplaats_cars.csv'
 
 cars_data = []
 seen_ids = set()
+
+
+def load_existing(path):
+    """Marktplaats is a live marketplace: re-running this scraper mostly sees the same
+    listings again, plus whatever is new since the last run and minus whatever sold. We
+    keep old listings around (merge) instead of throwing them away (overwrite), since a
+    sold listing disappearing from the site doesn't make it bad training data.
+    """
+    if not os.path.isfile(path):
+        return []
+    existing = pd.read_csv(path, dtype=str).to_dict('records')
+    for row in existing:
+        seen_ids.add(row['item_id'])
+    print(f"Loaded {len(existing)} existing rows from {path}, will merge new listings into them.")
+    return existing
 
 
 def build_url(year_from, year_to, price_from, price_to, offset, limit):
@@ -81,12 +99,14 @@ def parse_listing(listing):
     }
 
 
-def fetch_bucket(year_from, year_to, price_from, price_to, target_total, depth=0):
+def fetch_bucket(year_from, year_to, price_from, price_to, stop_at, depth=0):
     """Fetch every listing in a year/price bucket, splitting the price range
     in half and recursing whenever the bucket has more results than we can
-    reach via pagination (MAX_OFFSET)."""
+    reach via pagination (MAX_OFFSET). `stop_at` is an absolute size for
+    cars_data (a per-year cap, not the overall scrape target), so one very
+    deep year cannot starve the others of requests."""
 
-    if len(cars_data) >= target_total:
+    if len(cars_data) >= stop_at:
         return
 
     total = get_total(year_from, year_to, price_from, price_to)
@@ -98,7 +118,7 @@ def fetch_bucket(year_from, year_to, price_from, price_to, target_total, depth=0
         print(f"  Bucket year {year_from}-{year_to}, price {price_from}-{price_to}c: "
               f"{total} listings, fetching...")
         offset = 0
-        while offset < min(total, MAX_OFFSET) and len(cars_data) < target_total:
+        while offset < min(total, MAX_OFFSET) and len(cars_data) < stop_at:
             data = fetch_page(year_from, year_to, price_from, price_to, offset, LIMIT_PER_PAGE)
             listings = data.get('listings', [])
             if not listings:
@@ -120,39 +140,63 @@ def fetch_bucket(year_from, year_to, price_from, price_to, target_total, depth=0
 
     # Too many results for one query: split the price range in half and recurse.
     mid = (price_from + price_to) // 2
-    fetch_bucket(year_from, year_to, price_from, mid, target_total, depth + 1)
-    fetch_bucket(year_from, year_to, mid + 1, price_to, target_total, depth + 1)
+    fetch_bucket(year_from, year_to, price_from, mid, stop_at, depth + 1)
+    fetch_bucket(year_from, year_to, mid + 1, price_to, stop_at, depth + 1)
+
+
+def save():
+    all_rows = existing_prefix + cars_data
+    df = pd.DataFrame(all_rows)
+    n_dupes = df['item_id'].duplicated().sum()
+    if n_dupes:
+        df = df.drop_duplicates('item_id', keep='last')  # keep=last: prefer the freshest scrape of a listing
+    df.to_csv(OUTPUT_PATH, index=False, encoding='utf-8')
+    return df, n_dupes
 
 
 if __name__ == '__main__':
-    total_to_scrape = 20000
-    year_start, year_end = 1995, 2026
+    # Per-year cap, not a global one: with a single overall target, years with huge
+    # inventory (new/recent cars) hit it before the loop ever reaches older years, which
+    # is how the previous run ended up with only 2021/2025/2026 in the data. Capping each
+    # year keeps every model year from 2000 to 2027 in the mix.
+    per_year_cap = 1500
+    year_start, year_end = 2000, 2027
     max_price_cents = 100_000_000  # €1,000,000 ceiling, comfortably above any real listing
 
-    print(f" Scraping cars from Marktplaats.nl LRP API (target: {total_to_scrape})...\n")
+    existing_prefix = load_existing(OUTPUT_PATH)
+    start_total = len(existing_prefix)
 
+    print(f"\nScraping cars from Marktplaats.nl LRP API "
+          f"(years {year_start}-{year_end}, up to {per_year_cap}/year)...\n")
+
+    per_year_counts = {}
     for year in range(year_end, year_start - 1, -1):
-        if len(cars_data) >= total_to_scrape:
-            break
-        print(f"Year {year} (collected so far: {len(cars_data)})")
-        fetch_bucket(year, year, 0, max_price_cents, total_to_scrape)
+        before = len(cars_data)
+        print(f"Year {year} (existing: {start_total}, new so far this run: {before})")
+        fetch_bucket(year, year, 0, max_price_cents, before + per_year_cap)
+        per_year_counts[year] = len(cars_data) - before
 
         # Checkpoint after every year so a crash/timeout doesn't lose progress.
         if cars_data:
-            pd.DataFrame(cars_data).to_csv('data/raw/marktplaats_cars.csv', index=False, encoding='utf-8')
+            save()
 
-    if cars_data:
-        df = pd.DataFrame(cars_data)
-        df.to_csv('data/raw/marktplaats_cars.csv', index=False, encoding='utf-8')
+    if cars_data or existing_prefix:
+        df, n_dupes = save()
 
         print(f"\n{'='*60}")
         print(f"✅ SUCCESS!")
         print(f"{'='*60}")
-        print(f"📊 Total cars scraped: {len(df)}")
-        print(f"📁 File saved: data/raw/marktplaats_cars.csv")
+        print(f"📊 Existing rows carried over: {start_total}")
+        print(f"📊 New rows fetched this run:  {len(cars_data)}")
+        if n_dupes:
+            print(f"📊 Duplicate item_ids resolved: {n_dupes}")
+        print(f"📊 Total cars in file:          {len(df)}")
+        print(f"📁 File saved: {OUTPUT_PATH}")
+        print(f"\n📋 New listings fetched this run, by model year:")
+        for year, count in sorted(per_year_counts.items()):
+            if count:
+                print(f"  {year}: {count}")
         print(f"\n📋 Data Preview:")
         print(df.head(10).to_string())
-        print(f"\n📊 Data Summary:")
-        print(df.info())
     else:
         print("\n❌ No data found")

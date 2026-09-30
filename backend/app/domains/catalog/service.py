@@ -1,32 +1,18 @@
-"""Catalog: what the model knows about, so clients can build valid dropdowns."""
-from dataclasses import dataclass
-
-from app.infrastructure.model_store import ModelArtifact
+"""Catalog application service: builds the Catalog domain object from the repository."""
+from app.domains.catalog.dao import CatalogRepository
+from app.domains.catalog.domain import BrandModels, Catalog
 
 _PLACEHOLDERS = {"Other", "Unknown", "Overige modellen"}
 
 
-@dataclass(frozen=True)
-class BrandModels:
-    brand: str
-    models: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class Catalog:
-    brands: tuple[BrandModels, ...]
-    years: tuple[int, ...]
-
-
 class CatalogService:
-    def __init__(self, artifact: ModelArtifact):
-        self._artifact = artifact
+    def __init__(self, repository: CatalogRepository):
+        self._repository = repository
 
     def get_catalog(self) -> Catalog:
-        # model categories are stored as "<brand> <model>"
-        model_keys = self._artifact.categories["model"]
+        model_keys = self._repository.brand_model_keys()
         brands = []
-        for brand in sorted(self._artifact.categories["brand"]):
+        for brand in sorted(self._repository.brands()):
             if brand in _PLACEHOLDERS:
                 continue
             prefix = f"{brand} "
@@ -36,4 +22,4 @@ class CatalogService:
                 if key.startswith(prefix) and key[len(prefix):] not in _PLACEHOLDERS
             )
             brands.append(BrandModels(brand=brand, models=tuple(models)))
-        return Catalog(brands=tuple(brands), years=self._artifact.train_years)
+        return Catalog(brands=tuple(brands), years=self._repository.train_years)

@@ -2,8 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.core.schemas import ErrorResponse
-from app.domains.catalog.schemas import CatalogResponse
+from app.core.dto import ErrorResponse
+from app.domains.catalog.dao import CatalogRepository
+from app.domains.catalog.dto import CatalogResponse
+from app.domains.catalog.mapper import to_response
 from app.domains.catalog.service import CatalogService
 from app.infrastructure.dependencies import get_model_artifact
 from app.infrastructure.model_store import ModelArtifact
@@ -11,10 +13,16 @@ from app.infrastructure.model_store import ModelArtifact
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
 
-def get_catalog_service(
+def get_catalog_repository(
     artifact: Annotated[ModelArtifact, Depends(get_model_artifact)],
+) -> CatalogRepository:
+    return CatalogRepository(artifact)
+
+
+def get_catalog_service(
+    repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
 ) -> CatalogService:
-    return CatalogService(artifact)
+    return CatalogService(repository)
 
 
 @router.get(
@@ -24,4 +32,4 @@ def get_catalog_service(
     responses={503: {"model": ErrorResponse, "description": "Model not loaded"}},
 )
 def get_catalog(service: Annotated[CatalogService, Depends(get_catalog_service)]) -> CatalogResponse:
-    return CatalogResponse.from_domain(service.get_catalog())
+    return to_response(service.get_catalog())

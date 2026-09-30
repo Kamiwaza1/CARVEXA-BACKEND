@@ -8,7 +8,7 @@ Estimates used-car asking prices in the Netherlands from scraped Marktplaats.nl 
 scrapers/    Marktplaats scrapers (bucketed API scraper, generic CLI scraper)
 backend/     FastAPI service serving the model (see below)
 scripts/     Data cleaning (parse_features.py)
-notebooks/   car_price_model.ipynb (cleaning, features, training, evaluation), cleaning draft
+notebooks/   car_price_model.ipynb (cleaning, features, EDA, training, evaluation)
 docs/        Write-up of the scraping step
 data/        raw/ and processed/ CSVs   (git-ignored)
 models/      trained .joblib models      (git-ignored)
@@ -27,7 +27,7 @@ make train        # runs the notebook, saves models/car_price_model_v2.joblib
 
 ## Model
 
-Gradient boosting (`HistGradientBoostingRegressor`) on `log(price)`, using brand, model,
+Random forest (`RandomForestRegressor`) on `log(price)`, using brand, model,
 fuel, transmission, body, energy label, year, mileage, number of options and power/doors
 parsed from the description. Auction (`MIN_BID`) listings and placeholder prices under
 EUR 500 are dropped.
@@ -36,18 +36,24 @@ The model is only reliable for the model years present in the training data.
 
 ## Backend
 
-FastAPI service in `backend/`, organised by domain with layers inside each domain:
+FastAPI service in `backend/`, organised by domain with the same six layers repeated per
+domain (each depends only on the layer below it: controller -> mapper + service -> dao ->
+infrastructure):
 
 ```
 backend/app/
-  core/            settings (env: CARPRICE_*), error types, shared schemas
+  core/            settings (env: CARPRICE_*), error types, shared dto (ErrorResponse)
   infrastructure/  model_store.py loads the joblib artifact once at startup
+                   database.py: SQLAlchemy engine/session/declarative base
   domains/
-    pricing/       domain.py (enums, CarSpec, PriceEstimate)  -> plain Python
-                   features.py (CarSpec -> model features), service.py (use case)
-                   schemas.py (pydantic request/response), router.py (HTTP)
-    catalog/       brands/models/enums the model accepts, for building dropdowns
-    health/        GET /health
+    pricing/       controller.py (HTTP) -> mapper.py (dto<->domain) + service.py (use case)
+                   -> dao.py (PricingRepository: builds model features, predicts)
+                   domain.py: CarSpec, PriceEstimate, enums (plain Python, no framework deps)
+    catalog/       same shape; brands/models/years the model accepts, for building dropdowns
+    history/       same shape; logs every pricing estimate to a database table and serves
+                   it back via GET /history (see below)
+    health/        controller.py + dto.py only — no business logic to layer, just an
+                   app.state read
 ```
 
 ```bash
@@ -58,7 +64,13 @@ make api-test
 
 - `POST /api/v1/pricing/estimate` - price estimate with a +/-10% range and reliability warnings
 - `GET /api/v1/catalog` - valid brands, models, years and enum values
+- `GET /api/v1/history` - past estimates, most recent first (`?limit=`, default 50, max 200)
 
 Config: `CARPRICE_MODEL_PATH` (default `models/car_price_model_v2.joblib`),
-`CARPRICE_PRICE_RANGE_PCT`, `CARPRICE_CORS_ORIGINS`. If the model file is missing the API still
-starts; `/health` reports `degraded` and model endpoints return 503.
+`CARPRICE_PRICE_RANGE_PCT`, `CARPRICE_CORS_ORIGINS`, `CARPRICE_DATABASE_URL` (default a local
+SQLite file at `backend/carprice.db`; point it at Postgres in production, e.g.
+`postgresql+psycopg://user:pass@host/db` — the ORM code doesn't change, only the connection
+string and driver). Both the model and the database degrade gracefully rather than crashing
+the app: if the model file is missing, `/health` reports `degraded` and pricing/catalog
+return 503; if the database is unreachable, `/history` returns 503 but pricing/estimate keeps
+working, it just stops logging history for that request.

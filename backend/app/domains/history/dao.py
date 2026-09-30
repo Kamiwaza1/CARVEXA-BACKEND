@@ -1,0 +1,90 @@
+"""Data access layer for history: the only code that talks to the history table.
+
+`EstimateHistoryRow` is the ORM entity (SQLAlchemy's equivalent of a JPA `@Entity`) — the
+database's shape for a history entry. It stays in this file, next to the repository that is
+the only thing allowed to query it; domain.py's `HistoryEntry` is the shape everything else
+in the app works with. `HistoryRepository` converts between the two so no other layer ever
+sees a SQLAlchemy row.
+"""
+from datetime import datetime
+
+from sqlalchemy import JSON, DateTime, Float, Integer, String, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from app.domains.history.domain import HistoryEntry
+from app.domains.pricing.domain import (
+    Body,
+    CarSpec,
+    EnergyLabel,
+    Fuel,
+    PriceEstimate,
+    Transmission,
+)
+from app.infrastructure.database import Base
+
+
+class EstimateHistoryRow(Base):
+    __tablename__ = "estimate_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+    # the request (CarSpec)
+    brand: Mapped[str] = mapped_column(String(50))
+    model: Mapped[str] = mapped_column(String(80))
+    year: Mapped[int] = mapped_column(Integer)
+    mileage_km: Mapped[int] = mapped_column(Integer)
+    fuel: Mapped[str] = mapped_column(String(20))
+    transmission: Mapped[str] = mapped_column(String(20))
+    body: Mapped[str] = mapped_column(String(20))
+    energy_label: Mapped[str] = mapped_column(String(10))
+    num_options: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    power_kw: Mapped[float | None] = mapped_column(Float, nullable=True)
+    doors: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # the result (PriceEstimate)
+    estimated_price_eur: Mapped[int] = mapped_column(Integer)
+    range_low_eur: Mapped[int] = mapped_column(Integer)
+    range_high_eur: Mapped[int] = mapped_column(Integer)
+    warnings: Mapped[list[str]] = mapped_column(JSON, default=list)
+    model_version: Mapped[str] = mapped_column(String(100))
+
+
+def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
+    spec = CarSpec(
+        brand=row.brand, model=row.model, year=row.year, mileage_km=row.mileage_km,
+        fuel=Fuel(row.fuel), transmission=Transmission(row.transmission),
+        body=Body(row.body), energy_label=EnergyLabel(row.energy_label),
+        num_options=row.num_options, power_kw=row.power_kw, doors=row.doors,
+    )
+    estimate = PriceEstimate(
+        price_eur=row.estimated_price_eur, low_eur=row.range_low_eur, high_eur=row.range_high_eur,
+        warnings=tuple(row.warnings), model_version=row.model_version,
+    )
+    return HistoryEntry(id=row.id, created_at=row.created_at, spec=spec, estimate=estimate)
+
+
+class HistoryRepository:
+    def __init__(self, session: Session):
+        self._session = session
+
+    def add(self, spec: CarSpec, estimate: PriceEstimate, created_at: datetime) -> HistoryEntry:
+        row = EstimateHistoryRow(
+            created_at=created_at,
+            brand=spec.brand, model=spec.model, year=spec.year, mileage_km=spec.mileage_km,
+            fuel=spec.fuel.value, transmission=spec.transmission.value,
+            body=spec.body.value, energy_label=spec.energy_label.value,
+            num_options=spec.num_options, power_kw=spec.power_kw, doors=spec.doors,
+            estimated_price_eur=estimate.price_eur, range_low_eur=estimate.low_eur,
+            range_high_eur=estimate.high_eur, warnings=list(estimate.warnings),
+            model_version=estimate.model_version,
+        )
+        self._session.add(row)
+        self._session.commit()
+        self._session.refresh(row)
+        return _to_domain(row)
+
+    def list_recent(self, limit: int = 50) -> list[HistoryEntry]:
+        stmt = select(EstimateHistoryRow).order_by(EstimateHistoryRow.created_at.desc()).limit(limit)
+        rows = self._session.scalars(stmt).all()
+        return [_to_domain(row) for row in rows]

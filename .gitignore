@@ -16,3 +16,7 @@ __pycache__/
 # seller names and license plates. Remove these lines if you do want them in git.
 data/
 models/
+
+# Local SQLite database (history table). Swap CARPRICE_DATABASE_URL for a real DB in
+# any environment where the history should persist across `make api-run` restarts.
+backend/*.db

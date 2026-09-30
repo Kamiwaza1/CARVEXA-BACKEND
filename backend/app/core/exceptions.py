@@ -12,3 +12,8 @@ class AppError(Exception):
 class ModelUnavailableError(AppError):
     status_code = 503
     code = "model_unavailable"
+
+
+class DatabaseUnavailableError(AppError):
+    status_code = 503
+    code = "database_unavailable"
