@@ -1,7 +1,7 @@
 """DTO <-> domain conversion for catalog. The controller is the only caller."""
 from app.domains.catalog.domain import Catalog
 from app.domains.catalog.dto import BrandModelsResponse, CatalogResponse
-from app.domains.pricing.domain import Body, EnergyLabel, Fuel, Transmission
+from app.domains.pricing.domain import Body, Fuel, Transmission
 
 
 def to_response(catalog: Catalog) -> CatalogResponse:
@@ -11,5 +11,4 @@ def to_response(catalog: Catalog) -> CatalogResponse:
         fuels=list(Fuel),
         transmissions=list(Transmission),
         bodies=list(Body),
-        energy_labels=list(EnergyLabel),
     )

@@ -1,8 +1,14 @@
 PYTHON ?= python3
 # plain `jupyter` may use a different interpreter than the one with the packages installed
 JUPYTER ?= $(PYTHON) -m jupyter
+# the frontend lives in a sibling directory
+FRONTEND_DIR ?= ../Carvexa frontend
 
-.PHONY: help parse train pipeline scrape-api scrape api-install api-run api-test
+.PHONY: help parse train pipeline scrape-api scrape \
+        api-install api-run api-test \
+        frontend-install frontend-run \
+        db-up db-down db-wait db-logs db-psql db-reset \
+        up down
 
 help:
 	@printf '%s\n' \
@@ -11,9 +17,22 @@ help:
 		'make pipeline    Run feature parsing and model training' \
 		'make scrape-api  Run the bucketed API scraper' \
 		'make scrape      Run the configurable API scraper (pass its arguments manually)' \
+		'' \
+		'make up          Start the database, wait for it, then start the API and frontend together (Ctrl+C stops both)' \
+		'make down        Stop the database (run after Ctrl+C-ing make up, or anytime)' \
+		'' \
 		'make api-install Create backend/.venv and install dependencies' \
-		'make api-run     Start the API on http://localhost:8000 (docs at /docs)' \
-		'make api-test    Run backend tests'
+		'make api-run     Start the API on http://localhost:8000 (docs at /docs) — assumes the database is already up' \
+		'make frontend-install  Install frontend dependencies (npm install)' \
+		'make frontend-run      Start the frontend on http://localhost:3000' \
+		'make api-test    Run backend tests (uses SQLite, not the Postgres container)' \
+		'' \
+		'make db-up       Start the Postgres container' \
+		'make db-wait     Block until Postgres is accepting connections' \
+		'make db-down     Stop the Postgres container' \
+		'make db-logs     Tail the Postgres container logs' \
+		'make db-psql     Open a psql shell into the running database' \
+		'make db-reset    Stop the database and delete its data volume (irreversible)'
 
 parse:
 	$(PYTHON) scripts/parse_features.py
@@ -32,8 +51,43 @@ scrape:
 api-install:
 	cd backend && $(PYTHON) -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
+up: db-up db-wait
+	@# backend and frontend run in parallel; Ctrl+C (or either one exiting) stops both
+	@trap 'kill 0' INT TERM EXIT; \
+	$(MAKE) --no-print-directory api-run & \
+	$(MAKE) --no-print-directory frontend-run & \
+	wait
+
+down: db-down
+
 api-run:
 	cd backend && .venv/bin/uvicorn app.main:app --reload
 
+frontend-install:
+	$(MAKE) -C "$(FRONTEND_DIR)" install
+
+frontend-run:
+	$(MAKE) -C "$(FRONTEND_DIR)" run
+
 api-test:
 	cd backend && .venv/bin/python -m pytest
+
+db-up:
+	docker compose up -d db
+
+db-wait:
+	@echo "Waiting for Postgres..."
+	@until docker compose exec -T db pg_isready -U carprice >/dev/null 2>&1; do sleep 1; done
+	@echo "Postgres is ready."
+
+db-down:
+	docker compose down
+
+db-logs:
+	docker compose logs -f db
+
+db-psql:
+	docker compose exec db psql -U carprice -d carprice
+
+db-reset:
+	docker compose down -v

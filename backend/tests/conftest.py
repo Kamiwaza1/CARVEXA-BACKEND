@@ -51,5 +51,5 @@ def client(artifact, tmp_path) -> TestClient:
 def car_payload() -> dict:
     return {
         "brand": "Volkswagen", "model": "Golf", "year": 2021, "mileage_km": 60000,
-        "fuel": "petrol", "transmission": "manual", "body": "hatchback", "energy_label": "B",
+        "fuel": "petrol", "transmission": "manual", "body": "hatchback",
     }

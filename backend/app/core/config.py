@@ -22,10 +22,11 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 
-    # SQLAlchemy connection string. SQLite by default so the API runs with zero setup;
-    # point this at Postgres in production (e.g. postgresql+psycopg://user:pass@host/db) —
-    # the ORM code doesn't change, only this string and the driver installed.
-    database_url: str = f"sqlite:///{REPO_ROOT / 'backend' / 'carprice.db'}"
+    # SQLAlchemy connection string. Postgres by default, matching docker-compose.yml
+    # (`docker compose up -d db`). The ORM code doesn't know or care which database this
+    # points at, so swapping it for a different Postgres host, or another database
+    # entirely, is a config change only — no code changes.
+    database_url: str = "postgresql+psycopg://carprice:carprice@localhost:5432/carprice"
 
 
 @lru_cache

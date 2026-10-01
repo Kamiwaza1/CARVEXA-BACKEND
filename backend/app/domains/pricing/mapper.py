@@ -14,4 +14,5 @@ def to_response(estimate: PriceEstimate) -> PriceEstimateResponse:
         range_high_eur=estimate.high_eur,
         warnings=list(estimate.warnings),
         model_version=estimate.model_version,
+        confidence_spread_pct=estimate.confidence_spread_pct,
     )

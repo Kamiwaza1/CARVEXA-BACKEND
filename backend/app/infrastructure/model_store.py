@@ -14,6 +14,23 @@ import pandas as pd
 
 from app.core.exceptions import ModelUnavailableError
 
+# Below this, the forest's own trees disagree with each other by more than half the point
+# estimate — not a reliable-looking number, just where the RF pipeline's disagreement
+# happens to average out. See PricePrediction.relative_spread.
+HIGH_UNCERTAINTY_THRESHOLD = 0.5
+
+
+@dataclass(frozen=True)
+class PricePrediction:
+    price_eur: float
+    # Empirical range from the Random Forest's individual trees (10th/90th percentile of
+    # their predictions), not the model's own algorithm-agnostic point estimate +/- a flat
+    # percentage. None for a model type that doesn't expose per-tree predictions (e.g. if
+    # this artifact was trained with HistGradientBoostingRegressor instead).
+    low_eur: float | None
+    high_eur: float | None
+    relative_spread: float | None  # (high - low) / price_eur; a real confidence signal
+
 
 @dataclass(frozen=True)
 class ModelArtifact:
@@ -25,9 +42,32 @@ class ModelArtifact:
     median_options: int
     version: str
 
-    def predict_price(self, features: pd.DataFrame) -> float:
-        """Predict in EUR. The model is trained on log(price)."""
-        return float(np.exp(self.pipeline.predict(features[[*self.categorical, *self.numeric]])[0]))
+    def predict(self, features: pd.DataFrame) -> PricePrediction:
+        """Predict in EUR (the model is trained on log(price)), plus an ensemble-based
+        confidence range when the underlying model is a tree ensemble with individual
+        estimators (Random Forest): the 400 trees rarely agree, and how much they disagree
+        is a genuine measure of how little the model actually knows about this input — far
+        more honest than a flat +/-10% band that looks the same whether the input is common
+        or practically unseen in training. See notebooks/car_price_model.ipynb section 5 for
+        where this came from: a nearly-new, low-mileage, manual-petrol BMW 3-Series (a rare
+        combination in the training data) got a 400-tree spread from ~EUR 555 to EUR 161,000
+        for the automatic variant — the point estimate alone looked confident; it wasn't.
+        """
+        X = features[[*self.categorical, *self.numeric]]
+        price = float(np.exp(self.pipeline.predict(X)[0]))
+
+        named_steps = getattr(self.pipeline, "named_steps", {})
+        model = named_steps.get("model")
+        estimators = getattr(model, "estimators_", None) if model is not None else None
+        pre = named_steps.get("pre")
+        if not estimators or pre is None:
+            return PricePrediction(price_eur=price, low_eur=None, high_eur=None, relative_spread=None)
+
+        Xt = pre.transform(X)
+        per_tree = np.array([np.exp(tree.predict(Xt))[0] for tree in estimators])
+        low, high = (float(v) for v in np.percentile(per_tree, [10, 90]))
+        relative_spread = (high - low) / price if price > 0 else None
+        return PricePrediction(price_eur=price, low_eur=low, high_eur=high, relative_spread=relative_spread)
 
 
 def load_model_artifact(path: Path) -> ModelArtifact:

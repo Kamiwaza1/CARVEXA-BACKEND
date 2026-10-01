@@ -35,17 +35,6 @@ class Body(StrEnum):
     UNKNOWN = "unknown"
 
 
-class EnergyLabel(StrEnum):
-    A = "A"
-    B = "B"
-    C = "C"
-    D = "D"
-    E = "E"
-    F = "F"
-    G = "G"
-    UNKNOWN = "unknown"
-
-
 @dataclass(frozen=True)
 class CarSpec:
     brand: str
@@ -55,7 +44,6 @@ class CarSpec:
     fuel: Fuel
     transmission: Transmission
     body: Body = Body.UNKNOWN
-    energy_label: EnergyLabel = EnergyLabel.UNKNOWN
     num_options: int | None = None   # options listed on the ad; None -> typical value
     power_kw: float | None = None
     doors: int | None = None
@@ -68,3 +56,7 @@ class PriceEstimate:
     high_eur: int
     warnings: tuple[str, ...]
     model_version: str
+    # (high_eur - low_eur) / price_eur. None when the model type doesn't expose per-tree
+    # predictions. Not just a display number — listing evaluation (domains/listing) uses
+    # this to refuse to call a listing over/underpriced when the model itself is too unsure.
+    confidence_spread_pct: float | None = None

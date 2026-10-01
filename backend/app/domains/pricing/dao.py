@@ -8,8 +8,8 @@ would be tested against a fixture, without going through the full repository obj
 """
 import pandas as pd
 
-from app.domains.pricing.domain import Body, CarSpec, EnergyLabel, Fuel, Transmission
-from app.infrastructure.model_store import ModelArtifact
+from app.domains.pricing.domain import Body, CarSpec, Fuel, Transmission
+from app.infrastructure.model_store import ModelArtifact, PricePrediction
 
 CURRENT_YEAR = 2026  # car_age reference year used at training time
 
@@ -60,14 +60,12 @@ def build_features(spec: CarSpec, artifact: ModelArtifact) -> tuple[pd.DataFrame
             )
             model = GROUPED
 
-    energy_label = "Unknown" if spec.energy_label is EnergyLabel.UNKNOWN else spec.energy_label.value
     row = {
         "brand": brand,
         "model": model,
         "fuel": FUEL_LABELS[spec.fuel],
         "transmission": TRANSMISSION_LABELS[spec.transmission],
         "body": BODY_LABELS[spec.body],
-        "energy_label": energy_label,
         "year": spec.year,
         "car_age": CURRENT_YEAR - spec.year,
         "mileage_km": spec.mileage_km,
@@ -76,6 +74,9 @@ def build_features(spec: CarSpec, artifact: ModelArtifact) -> tuple[pd.DataFrame
         "power_kw": spec.power_kw,
         "doors": spec.doors,
     }
+    if "energy_label" in artifact.categorical:
+        # the trained model still has this feature but the app no longer collects it
+        row["energy_label"] = "Unknown"
     return pd.DataFrame([row]), warnings
 
 
@@ -94,8 +95,8 @@ class PricingRepository:
     def version(self) -> str:
         return self._artifact.version
 
-    def predict(self, spec: CarSpec) -> tuple[float, list[str]]:
-        """Builds the model's feature row for spec and predicts. Returns (price_eur,
+    def predict(self, spec: CarSpec) -> tuple[PricePrediction, list[str]]:
+        """Builds the model's feature row for spec and predicts. Returns (prediction,
         warnings), where warnings flags things like an unrecognised brand or model."""
         features, warnings = build_features(spec, self._artifact)
-        return self._artifact.predict_price(features), warnings
+        return self._artifact.predict(features), warnings

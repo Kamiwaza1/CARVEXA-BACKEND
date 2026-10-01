@@ -11,6 +11,7 @@ from app.core.exceptions import AppError, ModelUnavailableError
 from app.domains.catalog.controller import router as catalog_router
 from app.domains.health.controller import router as health_router
 from app.domains.history.controller import router as history_router
+from app.domains.listing.controller import router as listing_router
 from app.domains.pricing.controller import router as pricing_router
 from app.infrastructure.database import Base, make_engine, make_session_factory
 from app.infrastructure.model_store import load_model_artifact
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(pricing_router)
     api.include_router(catalog_router)
     api.include_router(history_router)
+    api.include_router(listing_router)
     app.include_router(api)
     app.include_router(health_router)
     return app

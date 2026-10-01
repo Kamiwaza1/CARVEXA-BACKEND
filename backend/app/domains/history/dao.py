@@ -15,7 +15,6 @@ from app.domains.history.domain import HistoryEntry
 from app.domains.pricing.domain import (
     Body,
     CarSpec,
-    EnergyLabel,
     Fuel,
     PriceEstimate,
     Transmission,
@@ -37,7 +36,6 @@ class EstimateHistoryRow(Base):
     fuel: Mapped[str] = mapped_column(String(20))
     transmission: Mapped[str] = mapped_column(String(20))
     body: Mapped[str] = mapped_column(String(20))
-    energy_label: Mapped[str] = mapped_column(String(10))
     num_options: Mapped[int | None] = mapped_column(Integer, nullable=True)
     power_kw: Mapped[float | None] = mapped_column(Float, nullable=True)
     doors: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -54,7 +52,7 @@ def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
     spec = CarSpec(
         brand=row.brand, model=row.model, year=row.year, mileage_km=row.mileage_km,
         fuel=Fuel(row.fuel), transmission=Transmission(row.transmission),
-        body=Body(row.body), energy_label=EnergyLabel(row.energy_label),
+        body=Body(row.body),
         num_options=row.num_options, power_kw=row.power_kw, doors=row.doors,
     )
     estimate = PriceEstimate(
@@ -73,7 +71,7 @@ class HistoryRepository:
             created_at=created_at,
             brand=spec.brand, model=spec.model, year=spec.year, mileage_km=spec.mileage_km,
             fuel=spec.fuel.value, transmission=spec.transmission.value,
-            body=spec.body.value, energy_label=spec.energy_label.value,
+            body=spec.body.value,
             num_options=spec.num_options, power_kw=spec.power_kw, doors=spec.doors,
             estimated_price_eur=estimate.price_eur, range_low_eur=estimate.low_eur,
             range_high_eur=estimate.high_eur, warnings=list(estimate.warnings),

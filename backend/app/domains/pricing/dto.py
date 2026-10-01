@@ -8,7 +8,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.domains.pricing.domain import Body, EnergyLabel, Fuel, Transmission
+from app.domains.pricing.domain import Body, Fuel, Transmission
 
 MIN_YEAR = 2000
 
@@ -26,7 +26,6 @@ class CarSpecRequest(BaseModel):
                 "fuel": "petrol",
                 "transmission": "manual",
                 "body": "hatchback",
-                "energy_label": "B",
             }
         },
     )
@@ -38,7 +37,6 @@ class CarSpecRequest(BaseModel):
     fuel: Fuel
     transmission: Transmission
     body: Body = Body.UNKNOWN
-    energy_label: EnergyLabel = EnergyLabel.UNKNOWN
     num_options: int | None = Field(
         default=None, ge=0, le=200,
         description="Number of options listed on the ad. Omit for the typical value.",
@@ -65,3 +63,11 @@ class PriceEstimateResponse(BaseModel):
         description="Reasons the estimate may be unreliable (unknown model, year outside training data)",
     )
     model_version: str
+    confidence_spread_pct: float | None = Field(
+        default=None,
+        description=(
+            "(range_high - range_low) / estimated_price, from how much the model's own "
+            "trees disagree with each other. Higher = less reliable. None if the deployed "
+            "model type doesn't expose this."
+        ),
+    )

@@ -14,7 +14,6 @@ def to_response(entry: HistoryEntry) -> HistoryEntryResponse:
         fuel=entry.spec.fuel,
         transmission=entry.spec.transmission,
         body=entry.spec.body,
-        energy_label=entry.spec.energy_label,
         num_options=entry.spec.num_options,
         power_kw=entry.spec.power_kw,
         doors=entry.spec.doors,

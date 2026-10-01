@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.domains.pricing.domain import Body, EnergyLabel, Fuel, Transmission
+from app.domains.pricing.domain import Body, Fuel, Transmission
 
 
 class HistoryEntryResponse(BaseModel):
@@ -17,7 +17,6 @@ class HistoryEntryResponse(BaseModel):
     fuel: Fuel
     transmission: Transmission
     body: Body
-    energy_label: EnergyLabel
     num_options: int | None
     power_kw: float | None
     doors: int | None

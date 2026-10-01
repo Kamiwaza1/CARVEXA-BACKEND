@@ -17,6 +17,7 @@ __pycache__/
 data/
 models/
 
-# Local SQLite database (history table). Swap CARPRICE_DATABASE_URL for a real DB in
-# any environment where the history should persist across `make api-run` restarts.
+# Real runtime data lives in the Postgres container (see docker-compose.yml). This is
+# only the throwaway sqlite files tests create (backend/tests/conftest.py's tmp_path
+# fixture already puts them outside the repo, but stray manual runs land here).
 backend/*.db

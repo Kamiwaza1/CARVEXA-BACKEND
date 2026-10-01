@@ -28,7 +28,7 @@ make train        # runs the notebook, saves models/car_price_model_v2.joblib
 ## Model
 
 Random forest (`RandomForestRegressor`) on `log(price)`, using brand, model,
-fuel, transmission, body, energy label, year, mileage, number of options and power/doors
+fuel, transmission, body, year, mileage, number of options and power/doors
 parsed from the description. Auction (`MIN_BID`) listings and placeholder prices under
 EUR 500 are dropped.
 
@@ -57,20 +57,29 @@ backend/app/
 ```
 
 ```bash
+make db-up         # starts Postgres in Docker (needed before api-run; see docker-compose.yml)
 make api-install   # venv + dependencies
 make api-run       # http://localhost:8000/docs
-make api-test
+make api-test      # runs against SQLite instead (see note below), Postgres not required
 ```
 
 - `POST /api/v1/pricing/estimate` - price estimate with a +/-10% range and reliability warnings
 - `GET /api/v1/catalog` - valid brands, models, years and enum values
 - `GET /api/v1/history` - past estimates, most recent first (`?limit=`, default 50, max 200)
 
+Persistence: `POST /pricing/estimate` logs every estimate to a Postgres table
+(`estimate_history`, via SQLAlchemy — no raw SQL anywhere in the app) that `GET /history`
+reads back. `docker-compose.yml` runs Postgres locally; `CARPRICE_DATABASE_URL` (default
+`postgresql+psycopg://carprice:carprice@localhost:5432/carprice`) points at it, and points at
+anything else — a different host, a managed Postgres — with no code changes, since the DAO
+only ever talks to SQLAlchemy. **Tests use a temporary SQLite file instead** (see
+`backend/tests/conftest.py`), not the Postgres container: this project's tests should not need
+Docker running to pass, and SQLite is real enough for the ORM code exercised in every backend
+test to be genuinely tested, not mocked away.
+
 Config: `CARPRICE_MODEL_PATH` (default `models/car_price_model_v2.joblib`),
-`CARPRICE_PRICE_RANGE_PCT`, `CARPRICE_CORS_ORIGINS`, `CARPRICE_DATABASE_URL` (default a local
-SQLite file at `backend/carprice.db`; point it at Postgres in production, e.g.
-`postgresql+psycopg://user:pass@host/db` — the ORM code doesn't change, only the connection
-string and driver). Both the model and the database degrade gracefully rather than crashing
-the app: if the model file is missing, `/health` reports `degraded` and pricing/catalog
-return 503; if the database is unreachable, `/history` returns 503 but pricing/estimate keeps
-working, it just stops logging history for that request.
+`CARPRICE_PRICE_RANGE_PCT`, `CARPRICE_CORS_ORIGINS`, `CARPRICE_DATABASE_URL`. Both the model
+and the database degrade gracefully rather than crashing the app: if the model file is
+missing, `/health` reports `degraded` and pricing/catalog return 503; if the database is
+unreachable, `/history` returns 503 but pricing/estimate keeps working, it just stops logging
+history for that request.

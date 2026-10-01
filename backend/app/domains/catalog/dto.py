@@ -1,7 +1,7 @@
 """Pydantic models for the catalog API. Pure data; see mapper.py for the domain conversion."""
 from pydantic import BaseModel, Field
 
-from app.domains.pricing.domain import Body, EnergyLabel, Fuel, Transmission
+from app.domains.pricing.domain import Body, Fuel, Transmission
 
 
 class BrandModelsResponse(BaseModel):
@@ -15,4 +15,3 @@ class CatalogResponse(BaseModel):
     fuels: list[Fuel]
     transmissions: list[Transmission]
     bodies: list[Body]
-    energy_labels: list[EnergyLabel]
