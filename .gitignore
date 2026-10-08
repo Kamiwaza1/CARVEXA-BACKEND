@@ -21,3 +21,4 @@ models/
 # only the throwaway sqlite files tests create (backend/tests/conftest.py's tmp_path
 # fixture already puts them outside the repo, but stray manual runs land here).
 backend/*.db
+backups/

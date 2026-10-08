@@ -50,4 +50,4 @@ def test_options_default_to_typical_value_and_labels_are_mapped(artifact):
     assert features.loc[0, "num_options"] == 12
     assert features.loc[0, "fuel"] == "Benzine"
     assert features.loc[0, "transmission"] == "Handgeschakeld"
-    assert features.loc[0, "car_age"] == 5
+    assert "car_age" not in features.columns

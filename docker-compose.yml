@@ -15,5 +15,39 @@ services:
       timeout: 3s
       retries: 10
 
+  api:
+    build: ./backend
+    environment:
+      # "db" is this compose file's database service name, not localhost.
+      CARPRICE_DATABASE_URL: postgresql+psycopg://carprice:carprice@db:5432/carprice
+      CARPRICE_MODEL_PATH: /models/car_price_model_gb.joblib
+    volumes:
+      # The trained model is git-ignored and large, so it is mounted, not baked into the image.
+      # Retraining overwrites the file; restart the api container to load it.
+      - ./models:/models:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build:
+      context: "../Carvexa frontend"
+      args:
+        # Used by the browser, so it is the host-published API port, not http://api:8000.
+        NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   carprice_pgdata:
