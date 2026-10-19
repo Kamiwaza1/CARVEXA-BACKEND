@@ -22,6 +22,13 @@ def to_response(entry: HistoryEntry) -> HistoryEntryResponse:
         range_high_eur=entry.estimate.high_eur,
         warnings=list(entry.estimate.warnings),
         model_version=entry.estimate.model_version,
+        kind="listing" if entry.listing else "estimate",
+        listing_url=entry.listing.url if entry.listing else None,
+        listing_source=entry.listing.source if entry.listing else None,
+        listing_title=entry.listing.title if entry.listing else None,
+        listed_price_eur=entry.listing.listed_price_eur if entry.listing else None,
+        verdict=entry.listing.verdict if entry.listing else None,
+        diff_pct=entry.listing.diff_pct if entry.listing else None,
     )
 
 

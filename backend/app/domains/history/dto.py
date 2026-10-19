@@ -28,6 +28,14 @@ class HistoryEntryResponse(BaseModel):
     warnings: list[str]
     model_version: str
 
+    kind: str = Field(default="estimate", description='"estimate" (manual) or "listing" (listing check)')
+    listing_url: str | None = None
+    listing_source: str | None = None
+    listing_title: str | None = None
+    listed_price_eur: int | None = None
+    verdict: str | None = None
+    diff_pct: float | None = None
+
 
 class HistoryListResponse(BaseModel):
     items: list[HistoryEntryResponse]

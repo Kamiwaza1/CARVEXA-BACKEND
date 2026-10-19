@@ -11,7 +11,7 @@ from datetime import datetime
 from sqlalchemy import JSON, DateTime, Float, Integer, String, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.domains.history.domain import HistoryEntry
+from app.domains.history.domain import HistoryEntry, ListingCheck
 from app.domains.pricing.domain import (
     Body,
     CarSpec,
@@ -47,6 +47,15 @@ class EstimateHistoryRow(Base):
     warnings: Mapped[list[str]] = mapped_column(JSON, default=list)
     model_version: Mapped[str] = mapped_column(String(100))
 
+    # only set for entries that came from a listing check (kind == "listing")
+    kind: Mapped[str] = mapped_column(String(20), default="estimate", server_default="estimate")
+    listing_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    listing_source: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    listing_title: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    listed_price_eur: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    verdict: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    diff_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+
 
 def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
     spec = CarSpec(
@@ -59,14 +68,23 @@ def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
         price_eur=row.estimated_price_eur, low_eur=row.range_low_eur, high_eur=row.range_high_eur,
         warnings=tuple(row.warnings), model_version=row.model_version,
     )
-    return HistoryEntry(id=row.id, created_at=row.created_at, spec=spec, estimate=estimate)
+    listing = None
+    if row.kind == "listing":
+        listing = ListingCheck(
+            url=row.listing_url or "", source=row.listing_source or "", title=row.listing_title or "",
+            listed_price_eur=row.listed_price_eur, verdict=row.verdict or "", diff_pct=row.diff_pct,
+        )
+    return HistoryEntry(id=row.id, created_at=row.created_at, spec=spec, estimate=estimate, listing=listing)
 
 
 class HistoryRepository:
     def __init__(self, session: Session):
         self._session = session
 
-    def add(self, spec: CarSpec, estimate: PriceEstimate, created_at: datetime) -> HistoryEntry:
+    def add(
+        self, spec: CarSpec, estimate: PriceEstimate, created_at: datetime,
+        listing: ListingCheck | None = None,
+    ) -> HistoryEntry:
         row = EstimateHistoryRow(
             created_at=created_at,
             brand=spec.brand, model=spec.model, year=spec.year, mileage_km=spec.mileage_km,
@@ -76,6 +94,13 @@ class HistoryRepository:
             estimated_price_eur=estimate.price_eur, range_low_eur=estimate.low_eur,
             range_high_eur=estimate.high_eur, warnings=list(estimate.warnings),
             model_version=estimate.model_version,
+            kind="listing" if listing else "estimate",
+            listing_url=listing.url if listing else None,
+            listing_source=listing.source if listing else None,
+            listing_title=listing.title if listing else None,
+            listed_price_eur=listing.listed_price_eur if listing else None,
+            verdict=listing.verdict if listing else None,
+            diff_pct=listing.diff_pct if listing else None,
         )
         self._session.add(row)
         self._session.commit()

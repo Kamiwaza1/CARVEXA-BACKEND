@@ -13,7 +13,7 @@ from app.domains.health.controller import router as health_router
 from app.domains.history.controller import router as history_router
 from app.domains.listing.controller import router as listing_router
 from app.domains.pricing.controller import router as pricing_router
-from app.infrastructure.database import Base, make_engine, make_session_factory
+from app.infrastructure.database import Base, add_missing_columns, make_engine, make_session_factory
 from app.infrastructure.model_store import load_model_artifact
 
 logger = logging.getLogger("carprice")
@@ -39,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             engine = make_engine(settings.database_url)
             Base.metadata.create_all(engine)  # no migrations yet, see infrastructure/database.py
+            add_missing_columns(engine)
             app.state.session_factory = make_session_factory(engine)
             logger.info("Connected database %s", settings.database_url)
         except Exception:

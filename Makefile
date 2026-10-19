@@ -8,7 +8,7 @@ FRONTEND_DIR ?= ../Carvexa frontend
         api-install api-run api-test \
         frontend-install frontend-run \
         db-up db-down db-wait db-logs db-psql db-reset \
-        up down
+        up down logs dev
 
 help:
 	@printf '%s\n' \
@@ -18,8 +18,10 @@ help:
 		'make scrape-api  Run the bucketed API scraper' \
 		'make scrape      Run the configurable API scraper (pass its arguments manually)' \
 		'' \
-		'make up          Start the database, wait for it, then start the API and frontend together (Ctrl+C stops both)' \
-		'make down        Stop the database (run after Ctrl+C-ing make up, or anytime)' \
+		'make up          Build and start all containers (database, API, frontend) in the background' \
+		'make down        Stop all containers' \
+		'make logs        Tail logs from all containers' \
+		'make dev         Start only the database in Docker, run API and frontend locally (Ctrl+C stops both)' \
 		'' \
 		'make api-install Create backend/.venv and install dependencies' \
 		'make api-run     Start the API on http://localhost:8000 (docs at /docs) — assumes the database is already up' \
@@ -51,14 +53,22 @@ scrape:
 api-install:
 	cd backend && $(PYTHON) -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
-up: db-up db-wait
+up:
+	docker compose up -d --build
+	@echo "Frontend: http://localhost:3000  API: http://localhost:8000/docs"
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f
+
+dev: db-up db-wait
 	@# backend and frontend run in parallel; Ctrl+C (or either one exiting) stops both
 	@trap 'kill 0' INT TERM EXIT; \
 	$(MAKE) --no-print-directory api-run & \
 	$(MAKE) --no-print-directory frontend-run & \
 	wait
-
-down: db-down
 
 api-run:
 	cd backend && .venv/bin/uvicorn app.main:app --reload

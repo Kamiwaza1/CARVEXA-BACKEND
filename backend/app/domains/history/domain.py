@@ -10,8 +10,20 @@ from app.domains.pricing.domain import CarSpec, PriceEstimate
 
 
 @dataclass(frozen=True)
+class ListingCheck:
+    """What was checked when a history entry came from a listing check, not a manual estimate."""
+    url: str
+    source: str
+    title: str
+    listed_price_eur: int | None
+    verdict: str
+    diff_pct: float | None
+
+
+@dataclass(frozen=True)
 class HistoryEntry:
     id: int
     created_at: datetime
     spec: CarSpec
     estimate: PriceEstimate
+    listing: ListingCheck | None = None  # None = a manual estimate

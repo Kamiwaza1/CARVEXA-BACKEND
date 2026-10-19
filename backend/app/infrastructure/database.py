@@ -5,12 +5,31 @@ Schema is created with `Base.metadata.create_all()` at startup (see main.py) rat
 migrations — fine for one table; if the schema starts changing after data exists, that's
 the point to add Alembic instead of hand-rolling ALTERs.
 """
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
 class Base(DeclarativeBase):
     """Every domain's ORM entities (e.g. history/dao.py's EstimateHistoryRow) inherit this."""
+
+
+def add_missing_columns(engine) -> None:
+    """create_all() never alters an existing table, so columns added to an ORM entity after
+    its table was first created are ALTERed in here. Only safe for nullable / defaulted
+    columns — anything fancier is the point to adopt Alembic."""
+    inspector = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        if not inspector.has_table(table.name):
+            continue
+        existing = {c["name"] for c in inspector.get_columns(table.name)}
+        for column in table.columns:
+            if column.name in existing:
+                continue
+            ddl = f"ALTER TABLE {table.name} ADD COLUMN {column.name} {column.type.compile(engine.dialect)}"
+            if column.server_default is not None:
+                ddl += f" DEFAULT '{column.server_default.arg}'"
+            with engine.begin() as conn:
+                conn.execute(text(ddl))
 
 
 def make_engine(database_url: str):
