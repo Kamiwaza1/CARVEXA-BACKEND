@@ -44,10 +44,10 @@ jobs:
 
   vulnerabilities:
     needs: build
-    # development pushes, and PRs from development into main (the release gate)
+    # Development pushes, and PRs from Development into main (the release gate)
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/development') ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'development')
+      (github.event_name == 'push' && github.ref == 'refs/heads/Development') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'Development')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,10 +61,10 @@ jobs:
 
   sonarqube:
     needs: test
-    # development pushes, and PRs from development into main (the release gate)
+    # Development pushes, and PRs from Development into main (the release gate)
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/development') ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'development')
+      (github.event_name == 'push' && github.ref == 'refs/heads/Development') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'Development')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,10 +81,10 @@ jobs:
 
   docker:
     needs: [sonarqube, vulnerabilities]
-    # development pushes, and PRs from development into main (the release gate)
+    # Development pushes, and PRs from Development into main (the release gate)
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/development') ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'development')
+      (github.event_name == 'push' && github.ref == 'refs/heads/Development') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'Development')
     runs-on: ubuntu-latest
     permissions:
       contents: read
