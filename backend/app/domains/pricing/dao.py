@@ -11,7 +11,7 @@ import pandas as pd
 from app.domains.pricing.domain import Body, CarSpec, Fuel, Transmission
 from app.infrastructure.model_store import ModelArtifact, PricePrediction
 
-CURRENT_YEAR = 2026  # car_age reference year used at training time
+CURRENT_YEAR = 2026  # only for model files that still have the car_age feature
 
 # English API vocabulary -> Marktplaats (Dutch) labels used in the training data
 FUEL_LABELS = {
@@ -67,13 +67,15 @@ def build_features(spec: CarSpec, artifact: ModelArtifact) -> tuple[pd.DataFrame
         "transmission": TRANSMISSION_LABELS[spec.transmission],
         "body": BODY_LABELS[spec.body],
         "year": spec.year,
-        "car_age": CURRENT_YEAR - spec.year,
         "mileage_km": spec.mileage_km,
         # Ads from dealers list 30-40 options and private ones few; default to the typical value
         "num_options": spec.num_options if spec.num_options is not None else artifact.median_options,
         "power_kw": spec.power_kw,
         "doors": spec.doors,
     }
+    if "car_age" in artifact.numeric:
+        # older model files were trained with this redundant (CURRENT_YEAR - year) column
+        row["car_age"] = CURRENT_YEAR - spec.year
     if "energy_label" in artifact.categorical:
         # the trained model still has this feature but the app no longer collects it
         row["energy_label"] = "Unknown"

@@ -20,7 +20,7 @@ def artifact() -> ModelArtifact:
     return ModelArtifact(
         pipeline=StubPipeline(),
         categorical=("brand", "model", "fuel", "transmission", "body", "energy_label"),
-        numeric=("year", "car_age", "mileage_km", "num_options", "power_kw", "doors"),
+        numeric=("year", "mileage_km", "num_options", "power_kw", "doors"),
         categories={
             "brand": ("Kia", "Other", "Volkswagen"),
             "model": ("Kia Niro", "Kia Overige modellen", "Other", "Volkswagen Golf", "Volkswagen Unknown"),

@@ -225,7 +225,7 @@ def _parse_autoscout24(html: str, url: str) -> ScrapedListing:
     return ScrapedListing(
         source=ListingSource.AUTOSCOUT24,
         url=url,
-        title=str(listing.get("id") or f"{spec.brand} {spec.model}"),
+        title=f"{spec.brand} {spec.model}",  # the listing "id" is a UUID, not a human-readable title
         spec=spec,
         listed_price_eur=_to_int(price),
         is_auction_bid=None,  # no auction/bidding concept on AutoScout24

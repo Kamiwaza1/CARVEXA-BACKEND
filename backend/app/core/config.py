@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     app_name: str = "Car Price Estimator API"
     api_prefix: str = "/api/v1"
 
-    model_path: Path = REPO_ROOT / "models" / "car_price_model_v2.joblib"
+    model_path: Path = REPO_ROOT / "models" / "car_price_model_gb.joblib"
     # Indicative +/- band around the point estimate. On held-out listings ~70% of
     # predictions were within 10% of the asking price.
     price_range_pct: float = Field(default=0.10, gt=0, lt=1)
