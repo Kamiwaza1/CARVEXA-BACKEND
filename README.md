@@ -7,8 +7,9 @@ Estimates used-car asking prices in the Netherlands from scraped Marktplaats.nl 
 ```
 scrapers/    Marktplaats scrapers (bucketed API scraper, generic CLI scraper)
 backend/     FastAPI service serving the model (see below)
-scripts/     Data cleaning (parse_features.py)
-notebooks/   car_price_model.ipynb (cleaning, features, EDA, training, evaluation)
+notebooks/   one notebook per model (car_price_model_random_forest.ipynb, car_price_model_gb.executed.ipynb,
+             car_price_model_knn.ipynb). Each starts from data/raw and contains every step up to the saved
+             model; the data-preparation cells are identical in all three, only the model differs
 docs/        Write-up of the scraping step
 data/        raw/ and processed/ CSVs   (git-ignored)
 models/      trained .joblib models      (git-ignored)
@@ -21,8 +22,7 @@ Run everything from the repository root.
 ```bash
 pip install -r requirements.txt
 make scrape-api   # -> data/raw/marktplaats_cars.csv
-make parse        # -> data/processed/marktplaats_cars_parsed.csv
-make train        # runs the notebook, saves models/car_price_model_v2.joblib
+make train        # runs the three model notebooks (or open them one by one in Jupyter)
 ```
 
 ## Model

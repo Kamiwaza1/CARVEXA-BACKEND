@@ -4,7 +4,7 @@ JUPYTER ?= $(PYTHON) -m jupyter
 # the frontend lives in a sibling directory
 FRONTEND_DIR ?= ../Carvexa frontend
 
-.PHONY: help parse train pipeline scrape-api scrape \
+.PHONY: help train scrape-api scrape \
         api-install api-run api-test \
         frontend-install frontend-run \
         db-up db-down db-wait db-logs db-psql db-reset \
@@ -12,9 +12,7 @@ FRONTEND_DIR ?= ../Carvexa frontend
 
 help:
 	@printf '%s\n' \
-		'make parse       Clean data/raw/marktplaats_cars.csv into data/processed/marktplaats_cars_parsed.csv' \
-		'make train       Execute the car price model notebook' \
-		'make pipeline    Run feature parsing and model training' \
+		'make train       Execute the random forest, gradient boosting and KNN notebooks (each starts from data/raw)' \
 		'make scrape-api  Run the bucketed API scraper' \
 		'make scrape      Run the configurable API scraper (pass its arguments manually)' \
 		'' \
@@ -36,13 +34,9 @@ help:
 		'make db-psql     Open a psql shell into the running database' \
 		'make db-reset    Stop the database and delete its data volume (irreversible)'
 
-parse:
-	$(PYTHON) scripts/parse_features.py
-
 train:
-	cd notebooks && $(JUPYTER) nbconvert --to notebook --execute --output car_price_model.executed.ipynb car_price_model.ipynb
-
-pipeline: parse train
+	cd notebooks && for nb in car_price_model_random_forest car_price_model_gb.executed car_price_model_knn; do \
+		$(JUPYTER) nbconvert --to notebook --execute --inplace $$nb.ipynb || exit 1; done
 
 scrape-api:
 	$(PYTHON) scrapers/marktplaats_api_scraper.py
