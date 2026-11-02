@@ -6,9 +6,10 @@ the only thing allowed to query it; domain.py's `HistoryEntry` is the shape ever
 in the app works with. `HistoryRepository` converts between the two so no other layer ever
 sees a SQLAlchemy row.
 """
+import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Float, Integer, String, select
+from sqlalchemy import JSON, DateTime, Float, Integer, String, Uuid, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.domains.history.domain import HistoryEntry, ListingCheck
@@ -27,6 +28,12 @@ class EstimateHistoryRow(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+    # Owner: the anonymous browser session that made this entry (see infrastructure/session.py).
+    # Nullable only so the column can be ALTERed onto an existing table; rows from before it
+    # existed have no owner and are visible to nobody. Postgres row-level security is keyed on
+    # this column (see enable_session_rls).
+    session_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True, nullable=True)
 
     # the request (CarSpec)
     brand: Mapped[str] = mapped_column(String(50))
@@ -78,14 +85,19 @@ def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
 
 
 class HistoryRepository:
-    def __init__(self, session: Session):
+    """Every read and write is scoped to one anonymous session: a visitor only ever sees and
+    creates their own entries."""
+
+    def __init__(self, session: Session, session_id: uuid.UUID):
         self._session = session
+        self._session_id = session_id
 
     def add(
         self, spec: CarSpec, estimate: PriceEstimate, created_at: datetime,
         listing: ListingCheck | None = None,
     ) -> HistoryEntry:
         row = EstimateHistoryRow(
+            session_id=self._session_id,
             created_at=created_at,
             brand=spec.brand, model=spec.model, year=spec.year, mileage_km=spec.mileage_km,
             fuel=spec.fuel.value, transmission=spec.transmission.value,
@@ -108,6 +120,11 @@ class HistoryRepository:
         return _to_domain(row)
 
     def list_recent(self, limit: int = 50) -> list[HistoryEntry]:
-        stmt = select(EstimateHistoryRow).order_by(EstimateHistoryRow.created_at.desc()).limit(limit)
+        stmt = (
+            select(EstimateHistoryRow)
+            .where(EstimateHistoryRow.session_id == self._session_id)
+            .order_by(EstimateHistoryRow.created_at.desc())
+            .limit(limit)
+        )
         rows = self._session.scalars(stmt).all()
         return [_to_domain(row) for row in rows]

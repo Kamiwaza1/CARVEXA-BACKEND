@@ -1,3 +1,6 @@
+from fastapi.testclient import TestClient
+
+
 def test_history_starts_empty(client):
     r = client.get("/api/v1/history")
     assert r.status_code == 200
@@ -46,3 +49,42 @@ def test_estimate_still_works_when_database_is_unavailable(client, car_payload):
     r = client.get("/api/v1/history")
     assert r.status_code == 503
     assert r.json()["code"] == "database_unavailable"
+
+
+def test_each_browser_only_sees_its_own_history(client, car_payload):
+    other = TestClient(client.app)  # separate cookie jar = a different visitor
+
+    client.post("/api/v1/pricing/estimate", json=car_payload)
+    other.post("/api/v1/pricing/estimate", json={**car_payload, "brand": "Kia", "model": "Niro"})
+
+    mine = client.get("/api/v1/history").json()["items"]
+    theirs = other.get("/api/v1/history").json()["items"]
+    assert [i["brand"] for i in mine] == ["Volkswagen"]
+    assert [i["brand"] for i in theirs] == ["Kia"]
+
+
+def test_visitor_without_cookie_sees_nothing(client, car_payload):
+    client.post("/api/v1/pricing/estimate", json=car_payload)
+
+    stranger = TestClient(client.app)
+    assert stranger.get("/api/v1/history").json() == {"items": [], "count": 0}
+
+
+def test_session_cookie_is_httponly_and_reused(client):
+    r = client.get("/api/v1/history")
+    set_cookie = r.headers["set-cookie"]
+    assert "carvexa_sid=" in set_cookie
+    assert "HttpOnly" in set_cookie
+    assert "SameSite=lax" in set_cookie
+
+    # the browser now sends it back, so no new cookie is issued
+    assert "set-cookie" not in client.get("/api/v1/history").headers
+
+
+def test_garbage_session_cookie_is_replaced(client):
+    other = TestClient(client.app)
+    other.cookies.set("carvexa_sid", "not-a-uuid")
+
+    r = other.get("/api/v1/history")
+    assert r.status_code == 200
+    assert "carvexa_sid=" in r.headers["set-cookie"]

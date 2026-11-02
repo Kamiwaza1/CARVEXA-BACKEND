@@ -11,6 +11,7 @@ import pandas as pd
 from app.domains.pricing.domain import Body, CarSpec, Fuel, Transmission
 from app.infrastructure.model_store import ModelArtifact, PricePrediction
 
+KW_TO_PK = 1.35962  # 1 kW in metric horsepower
 CURRENT_YEAR = 2026  # only for model files that still have the car_age feature
 
 # English API vocabulary -> Marktplaats (Dutch) labels used in the training data
@@ -73,6 +74,9 @@ def build_features(spec: CarSpec, artifact: ModelArtifact) -> tuple[pd.DataFrame
         "power_kw": spec.power_kw,
         "doors": spec.doors,
     }
+    if "power_pk" in artifact.numeric:
+        # newer model files take horsepower (pk) instead of kW
+        row["power_pk"] = spec.power_kw * KW_TO_PK if spec.power_kw is not None else None
     if "car_age" in artifact.numeric:
         # older model files were trained with this redundant (CURRENT_YEAR - year) column
         row["car_age"] = CURRENT_YEAR - spec.year

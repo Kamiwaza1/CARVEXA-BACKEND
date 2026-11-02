@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,7 +16,7 @@ class Settings(BaseSettings):
     app_name: str = "Car Price Estimator API"
     api_prefix: str = "/api/v1"
 
-    model_path: Path = REPO_ROOT / "models" / "car_price_model_gb.joblib"
+    model_path: Path = REPO_ROOT / "models" / "car_price_model_knn.joblib"
     # Indicative +/- band around the point estimate. On held-out listings ~70% of
     # predictions were within 10% of the asking price.
     price_range_pct: float = Field(default=0.10, gt=0, lt=1)
@@ -27,6 +28,15 @@ class Settings(BaseSettings):
     # points at, so swapping it for a different Postgres host, or another database
     # entirely, is a config change only — no code changes.
     database_url: str = "postgresql+psycopg://carprice:carprice@localhost:5432/carprice"
+
+    # Anonymous per-browser session: an unguessable random id in an HttpOnly cookie. It scopes
+    # each visitor's history to themselves (see infrastructure/session.py). Behind HTTPS set
+    # CARPRICE_SESSION_COOKIE_SECURE=true; if the frontend and API are on different *sites*
+    # (not just different ports), also set CARPRICE_SESSION_COOKIE_SAMESITE=none.
+    session_cookie_name: str = "carvexa_sid"
+    session_cookie_max_age: int = 60 * 60 * 24 * 365
+    session_cookie_secure: bool = False
+    session_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
 
 
 @lru_cache

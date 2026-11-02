@@ -1,10 +1,13 @@
+import uuid
 from collections.abc import Iterator
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import DatabaseUnavailableError, ModelUnavailableError
 from app.infrastructure.model_store import ModelArtifact
+from app.infrastructure.session import get_session_id
 
 
 def get_model_artifact(request: Request) -> ModelArtifact:
@@ -15,11 +18,14 @@ def get_model_artifact(request: Request) -> ModelArtifact:
     return artifact
 
 
-def get_db_session(request: Request) -> Iterator[Session]:
-    """One SQLAlchemy session per request; the factory is built once at startup (see
-    main.lifespan) from settings.database_url. Raises if the database isn't available —
-    use this for endpoints where the database IS the point (e.g. GET /history)."""
-    session = _open_session(request)
+def get_db_session(
+    request: Request, session_id: Annotated[uuid.UUID, Depends(get_session_id)],
+) -> Iterator[Session]:
+    """One SQLAlchemy session per request, tagged with the caller's anonymous session id (which
+    row-level security keys on); the factory is built once at startup (see main.lifespan) from
+    settings.database_url. Raises if the database isn't available — use this for endpoints
+    where the database IS the point (e.g. GET /history)."""
+    session = _open_session(request, session_id)
     if session is None:
         raise DatabaseUnavailableError("The database is not available.")
     try:
@@ -28,11 +34,13 @@ def get_db_session(request: Request) -> Iterator[Session]:
         session.close()
 
 
-def get_optional_db_session(request: Request) -> Iterator[Session | None]:
+def get_optional_db_session(
+    request: Request, session_id: Annotated[uuid.UUID, Depends(get_session_id)],
+) -> Iterator[Session | None]:
     """Same as get_db_session, but yields None instead of raising when the database isn't
     available. For call sites where the database is a side effect that must never break the
     main response (e.g. logging a pricing estimate to history)."""
-    session = _open_session(request)
+    session = _open_session(request, session_id)
     try:
         yield session
     finally:
@@ -40,6 +48,10 @@ def get_optional_db_session(request: Request) -> Iterator[Session | None]:
             session.close()
 
 
-def _open_session(request: Request) -> Session | None:
+def _open_session(request: Request, session_id: uuid.UUID) -> Session | None:
     session_factory = getattr(request.app.state, "session_factory", None)
-    return session_factory() if session_factory is not None else None
+    if session_factory is None:
+        return None
+    session = session_factory()
+    session.info["session_id"] = session_id
+    return session

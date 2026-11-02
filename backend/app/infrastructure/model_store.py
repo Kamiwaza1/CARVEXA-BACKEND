@@ -56,10 +56,9 @@ class ModelArtifact:
         X = features[[*self.categorical, *self.numeric]]
         price = float(np.exp(self.pipeline.predict(X)[0]))
 
-        named_steps = getattr(self.pipeline, "named_steps", {})
-        model = named_steps.get("model")
+        steps = list(getattr(self.pipeline, "named_steps", {}).values())
+        pre, model = (steps[0], steps[-1]) if len(steps) > 1 else (None, None)
         estimators = getattr(model, "estimators_", None) if model is not None else None
-        pre = named_steps.get("pre")
         if not estimators or pre is None:
             return PricePrediction(price_eur=price, low_eur=None, high_eur=None, relative_spread=None)
 
@@ -76,7 +75,13 @@ def load_model_artifact(path: Path) -> ModelArtifact:
     bundle = joblib.load(path)
     pipeline = bundle["pipeline"]
     categorical = tuple(bundle["categorical"])
-    encoder = pipeline.named_steps["pre"].named_transformers_["cat"]
+    # Step names differ per notebook (pre/cat for the forest and boosting models, prepare/text
+    # for KNN), so go by position/type: the first step is the ColumnTransformer, and the
+    # categorical encoder is the one with `categories_`.
+    pre = next(iter(pipeline.named_steps.values()))
+    encoder = next(
+        t for t in pre.named_transformers_.values() if hasattr(t, "categories_")
+    )
     return ModelArtifact(
         pipeline=pipeline,
         categorical=categorical,

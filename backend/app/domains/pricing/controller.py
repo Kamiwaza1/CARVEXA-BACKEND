@@ -1,5 +1,6 @@
 """HTTP layer for pricing. Only place that touches both DTOs and the mapper."""
 import logging
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -15,6 +16,7 @@ from app.domains.pricing.mapper import to_domain, to_response
 from app.domains.pricing.service import PricingService
 from app.infrastructure.dependencies import get_model_artifact, get_optional_db_session
 from app.infrastructure.model_store import ModelArtifact
+from app.infrastructure.session import get_session_id
 
 logger = logging.getLogger("carprice")
 
@@ -36,10 +38,11 @@ def get_pricing_service(
 
 def get_optional_history_service(
     session: Annotated[Session | None, Depends(get_optional_db_session)],
+    session_id: Annotated[uuid.UUID, Depends(get_session_id)],
 ) -> HistoryService | None:
     """None when the database isn't configured/reachable — estimate_price treats that as
     "don't log this one" rather than as a reason to fail the actual price estimate."""
-    return HistoryService(HistoryRepository(session)) if session is not None else None
+    return HistoryService(HistoryRepository(session, session_id)) if session is not None else None
 
 
 @router.post(

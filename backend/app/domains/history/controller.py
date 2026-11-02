@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -8,12 +9,16 @@ from app.domains.history.dto import HistoryListResponse
 from app.domains.history.mapper import to_list_response
 from app.domains.history.service import HistoryService
 from app.infrastructure.dependencies import get_db_session
+from app.infrastructure.session import get_session_id
 
 router = APIRouter(prefix="/history", tags=["history"])
 
 
-def get_history_repository(session: Annotated[Session, Depends(get_db_session)]) -> HistoryRepository:
-    return HistoryRepository(session)
+def get_history_repository(
+    session: Annotated[Session, Depends(get_db_session)],
+    session_id: Annotated[uuid.UUID, Depends(get_session_id)],
+) -> HistoryRepository:
+    return HistoryRepository(session, session_id)
 
 
 def get_history_service(
