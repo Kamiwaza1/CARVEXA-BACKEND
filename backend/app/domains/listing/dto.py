@@ -34,6 +34,10 @@ class ScrapedListingResponse(BaseModel):
 
 
 class ListingEvaluationResponse(BaseModel):
+    result_id: int | None = Field(
+        default=None,
+        description="Id to reopen this result at GET /listing/results/{id}; null if it couldn't be saved",
+    )
     listing: ScrapedListingResponse
     estimate: PriceEstimateResponse
     verdict: str

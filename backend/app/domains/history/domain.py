@@ -27,3 +27,4 @@ class HistoryEntry:
     spec: CarSpec
     estimate: PriceEstimate
     listing: ListingCheck | None = None  # None = a manual estimate
+    has_result: bool = False  # a snapshot was saved, so it can be reopened at /listing/results/<id>

@@ -34,3 +34,44 @@ def test_evaluate_listing_rejects_unknown_host(client):
     r = client.post("/api/v1/listing/evaluate", json={"url": "https://www.example.com/car/1"})
     assert r.status_code == 422
     assert r.json()["code"] == "listing_parse_error"
+
+
+def _evaluate(client):
+    client.app.dependency_overrides[get_listing_repository] = lambda: FakeListingRepository()
+    try:
+        return client.post("/api/v1/listing/evaluate", json={"url": "https://www.marktplaats.nl/v/auto-s/m1"})
+    finally:
+        client.app.dependency_overrides.pop(get_listing_repository, None)
+
+
+def test_result_can_be_reopened_by_id(client):
+    evaluated = _evaluate(client).json()
+    assert evaluated["result_id"] is not None
+
+    r = client.get(f"/api/v1/listing/results/{evaluated['result_id']}")
+    assert r.status_code == 200
+    assert r.json() == evaluated  # same snapshot the visitor saw, including result_id
+
+
+def test_result_of_another_browser_is_not_found(client):
+    from fastapi.testclient import TestClient
+
+    result_id = _evaluate(client).json()["result_id"]
+
+    stranger = TestClient(client.app)  # different cookie jar = different visitor
+    r = stranger.get(f"/api/v1/listing/results/{result_id}")
+    assert r.status_code == 404
+    assert r.json()["code"] == "not_found"
+
+
+def test_unknown_result_is_not_found(client):
+    assert client.get("/api/v1/listing/results/9999").status_code == 404
+
+
+def test_history_flags_which_entries_can_be_reopened(client, car_payload):
+    result_id = _evaluate(client).json()["result_id"]
+    client.post("/api/v1/pricing/estimate", json=car_payload)  # manual estimate: no snapshot
+
+    items = {i["id"]: i for i in client.get("/api/v1/history").json()["items"]}
+    assert items[result_id]["has_result"] is True
+    assert [i["has_result"] for i in items.values()].count(False) == 1

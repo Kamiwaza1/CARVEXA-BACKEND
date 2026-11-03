@@ -4,9 +4,10 @@ it's judged against the exact same model the rest of the app uses."""
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 
 from app.core.dto import ErrorResponse
+from app.domains.history.controller import get_history_service
 from app.domains.history.service import HistoryService
 from app.domains.listing.dao import ListingRepository
 from app.domains.listing.dto import ListingEvaluateRequest, ListingEvaluationResponse
@@ -46,12 +47,32 @@ def evaluate_listing(
     history: Annotated[HistoryService | None, Depends(get_optional_history_service)],
 ) -> ListingEvaluationResponse:
     evaluation = service.evaluate(body.url)
+    response = to_response(evaluation)
 
-    # Best-effort, same as pricing/estimate: history must never break the actual check.
+    # Best-effort, same as pricing/estimate: history must never break the actual check. If it
+    # fails, result_id stays null and the frontend shows the result without a shareable page.
     if history is not None:
         try:
-            history.record_listing(evaluation)
+            entry = history.record_listing(evaluation, response.model_dump(mode="json", exclude={"result_id"}))
+            response.result_id = entry.id
         except Exception:
             logger.exception("Failed to record listing check in history")
 
-    return to_response(evaluation)
+    return response
+
+
+@router.get(
+    "/results/{result_id}",
+    response_model=ListingEvaluationResponse,
+    summary="Reopen a past listing check (only your own)",
+    responses={
+        404: {"model": ErrorResponse, "description": "No such result for this browser"},
+        503: {"model": ErrorResponse, "description": "Database unavailable"},
+    },
+)
+def get_listing_result(
+    result_id: Annotated[int, Path(ge=1)],
+    history: Annotated[HistoryService, Depends(get_history_service)],
+) -> ListingEvaluationResponse:
+    snapshot = history.get_listing_result(result_id)
+    return ListingEvaluationResponse.model_validate({**snapshot, "result_id": result_id})

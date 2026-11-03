@@ -35,6 +35,7 @@ class HistoryEntryResponse(BaseModel):
     listed_price_eur: int | None = None
     verdict: str | None = None
     diff_pct: float | None = None
+    has_result: bool = Field(default=False, description="True if the full result can be reopened via GET /listing/results/{id}")
 
 
 class HistoryListResponse(BaseModel):

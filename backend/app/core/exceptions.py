@@ -19,6 +19,11 @@ class DatabaseUnavailableError(AppError):
     code = "database_unavailable"
 
 
+class NotFoundError(AppError):
+    status_code = 404
+    code = "not_found"
+
+
 class ListingParseError(AppError):
     """The listing page couldn't be fetched or didn't look like a listing we know how to
     read — site changed its markup, listing was removed, or the URL wasn't a car listing."""

@@ -62,6 +62,10 @@ class EstimateHistoryRow(Base):
     listed_price_eur: Mapped[int | None] = mapped_column(Integer, nullable=True)
     verdict: Mapped[str | None] = mapped_column(String(30), nullable=True)
     diff_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Snapshot of the full listing-check response as the visitor saw it (images, spec, estimate,
+    # verdict), so the result page can be reopened later at /result/<id> exactly as it was.
+    # Null for manual estimates and for listing checks recorded before this column existed.
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
@@ -81,7 +85,9 @@ def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
             url=row.listing_url or "", source=row.listing_source or "", title=row.listing_title or "",
             listed_price_eur=row.listed_price_eur, verdict=row.verdict or "", diff_pct=row.diff_pct,
         )
-    return HistoryEntry(id=row.id, created_at=row.created_at, spec=spec, estimate=estimate, listing=listing)
+    return HistoryEntry(id=row.id, created_at=row.created_at, spec=spec, estimate=estimate, listing=listing,
+        has_result=row.result is not None,
+    )
 
 
 class HistoryRepository:
@@ -94,7 +100,7 @@ class HistoryRepository:
 
     def add(
         self, spec: CarSpec, estimate: PriceEstimate, created_at: datetime,
-        listing: ListingCheck | None = None,
+        listing: ListingCheck | None = None, result: dict | None = None,
     ) -> HistoryEntry:
         row = EstimateHistoryRow(
             session_id=self._session_id,
@@ -113,6 +119,7 @@ class HistoryRepository:
             listed_price_eur=listing.listed_price_eur if listing else None,
             verdict=listing.verdict if listing else None,
             diff_pct=listing.diff_pct if listing else None,
+            result=result,
         )
         self._session.add(row)
         self._session.commit()
@@ -128,3 +135,12 @@ class HistoryRepository:
         )
         rows = self._session.scalars(stmt).all()
         return [_to_domain(row) for row in rows]
+
+    def get_result(self, entry_id: int) -> dict | None:
+        """The stored listing-check snapshot of one of *this session's* entries, or None if
+        there is no such entry (or it belongs to someone else, or has no snapshot)."""
+        stmt = select(EstimateHistoryRow.result).where(
+            EstimateHistoryRow.id == entry_id,
+            EstimateHistoryRow.session_id == self._session_id,
+        )
+        return self._session.scalar(stmt)
