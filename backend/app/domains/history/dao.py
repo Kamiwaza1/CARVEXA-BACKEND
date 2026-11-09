@@ -66,6 +66,9 @@ class EstimateHistoryRow(Base):
     # verdict), so the result page can be reopened later at /result/<id> exactly as it was.
     # Null for manual estimates and for listing checks recorded before this column existed.
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Random id used in URLs instead of the sequential primary key, so result pages can't be
+    # enumerated (/result/1, /result/2, ...). Null only for rows that predate the column.
+    public_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, unique=True, index=True, nullable=True, default=uuid.uuid4)
 
 
 def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
@@ -86,7 +89,7 @@ def _to_domain(row: EstimateHistoryRow) -> HistoryEntry:
             listed_price_eur=row.listed_price_eur, verdict=row.verdict or "", diff_pct=row.diff_pct,
         )
     return HistoryEntry(id=row.id, created_at=row.created_at, spec=spec, estimate=estimate, listing=listing,
-        has_result=row.result is not None,
+        result_id=row.public_id if row.result is not None else None,
     )
 
 
@@ -136,11 +139,11 @@ class HistoryRepository:
         rows = self._session.scalars(stmt).all()
         return [_to_domain(row) for row in rows]
 
-    def get_result(self, entry_id: int) -> dict | None:
+    def get_result(self, result_id: uuid.UUID) -> dict | None:
         """The stored listing-check snapshot of one of *this session's* entries, or None if
         there is no such entry (or it belongs to someone else, or has no snapshot)."""
         stmt = select(EstimateHistoryRow.result).where(
-            EstimateHistoryRow.id == entry_id,
+            EstimateHistoryRow.public_id == result_id,
             EstimateHistoryRow.session_id == self._session_id,
         )
         return self._session.scalar(stmt)

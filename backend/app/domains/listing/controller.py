@@ -2,6 +2,7 @@
 instead of re-deriving a price some other way — the listing verdict is only meaningful if
 it's judged against the exact same model the rest of the app uses."""
 import logging
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
@@ -54,7 +55,7 @@ def evaluate_listing(
     if history is not None:
         try:
             entry = history.record_listing(evaluation, response.model_dump(mode="json", exclude={"result_id"}))
-            response.result_id = entry.id
+            response.result_id = entry.result_id
         except Exception:
             logger.exception("Failed to record listing check in history")
 
@@ -71,7 +72,7 @@ def evaluate_listing(
     },
 )
 def get_listing_result(
-    result_id: Annotated[int, Path(ge=1)],
+    result_id: Annotated[uuid.UUID, Path()],
     history: Annotated[HistoryService, Depends(get_history_service)],
 ) -> ListingEvaluationResponse:
     snapshot = history.get_listing_result(result_id)

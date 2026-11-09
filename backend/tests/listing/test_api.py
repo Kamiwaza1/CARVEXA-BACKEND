@@ -1,3 +1,5 @@
+import uuid
+
 from app.domains.listing.controller import get_listing_repository
 from app.domains.listing.dao import ListingRepository
 from app.domains.listing.domain import ListingSource, ScrapedListing
@@ -65,13 +67,19 @@ def test_result_of_another_browser_is_not_found(client):
 
 
 def test_unknown_result_is_not_found(client):
-    assert client.get("/api/v1/listing/results/9999").status_code == 404
+    assert client.get(f"/api/v1/listing/results/{uuid.uuid4()}").status_code == 404
+
+
+def test_result_id_is_an_unguessable_uuid_not_a_sequential_id(client):
+    result_id = _evaluate(client).json()["result_id"]
+    assert uuid.UUID(result_id).version == 4
+    assert client.get("/api/v1/listing/results/1").status_code == 422  # not a UUID
 
 
 def test_history_flags_which_entries_can_be_reopened(client, car_payload):
     result_id = _evaluate(client).json()["result_id"]
     client.post("/api/v1/pricing/estimate", json=car_payload)  # manual estimate: no snapshot
 
-    items = {i["id"]: i for i in client.get("/api/v1/history").json()["items"]}
-    assert items[result_id]["has_result"] is True
-    assert [i["has_result"] for i in items.values()].count(False) == 1
+    items = client.get("/api/v1/history").json()["items"]
+    assert sorted(i["result_id"] is not None for i in items) == [False, True]
+    assert {i["result_id"] for i in items} - {None} == {result_id}

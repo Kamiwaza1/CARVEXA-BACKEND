@@ -3,6 +3,7 @@
 Reuses pricing's CarSpec/PriceEstimate as the vocabulary for what was asked and what came
 back — a history entry is just those two, plus when it happened and an id.
 """
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -27,4 +28,6 @@ class HistoryEntry:
     spec: CarSpec
     estimate: PriceEstimate
     listing: ListingCheck | None = None  # None = a manual estimate
-    has_result: bool = False  # a snapshot was saved, so it can be reopened at /listing/results/<id>
+    # Unguessable id of the saved result snapshot (reopenable at /listing/results/<result_id>);
+    # None if no snapshot was saved. Public ids are random so URLs can't be enumerated.
+    result_id: uuid.UUID | None = None

@@ -29,7 +29,7 @@ def to_response(entry: HistoryEntry) -> HistoryEntryResponse:
         listed_price_eur=entry.listing.listed_price_eur if entry.listing else None,
         verdict=entry.listing.verdict if entry.listing else None,
         diff_pct=entry.listing.diff_pct if entry.listing else None,
-        has_result=entry.has_result,
+        result_id=entry.result_id,
     )
 
 

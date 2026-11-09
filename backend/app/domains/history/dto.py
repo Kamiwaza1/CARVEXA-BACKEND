@@ -1,4 +1,5 @@
 """Pydantic models for the history API. Pure data; see mapper.py for the domain conversion."""
+import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, Field
@@ -35,7 +36,9 @@ class HistoryEntryResponse(BaseModel):
     listed_price_eur: int | None = None
     verdict: str | None = None
     diff_pct: float | None = None
-    has_result: bool = Field(default=False, description="True if the full result can be reopened via GET /listing/results/{id}")
+    result_id: uuid.UUID | None = Field(
+        default=None, description="Reopen the full result via GET /listing/results/{result_id}; null if none was saved"
+    )
 
 
 class HistoryListResponse(BaseModel):

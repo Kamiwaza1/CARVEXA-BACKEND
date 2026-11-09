@@ -1,4 +1,6 @@
 """Pydantic models for the listing API. Pure data; see mapper.py for the domain conversion."""
+import uuid
+
 from pydantic import BaseModel, Field
 
 from app.domains.pricing.dto import PriceEstimateResponse
@@ -34,7 +36,7 @@ class ScrapedListingResponse(BaseModel):
 
 
 class ListingEvaluationResponse(BaseModel):
-    result_id: int | None = Field(
+    result_id: uuid.UUID | None = Field(
         default=None,
         description="Id to reopen this result at GET /listing/results/{id}; null if it couldn't be saved",
     )

@@ -1,4 +1,5 @@
 """History application service: works purely in domain terms, same as pricing's."""
+import uuid
 from datetime import UTC, datetime
 
 from app.core.exceptions import NotFoundError
@@ -28,8 +29,8 @@ class HistoryService:
             listing.spec, evaluation.estimate, created_at=datetime.now(UTC), listing=check, result=snapshot,
         )
 
-    def get_listing_result(self, entry_id: int) -> dict:
-        result = self._repository.get_result(entry_id)
+    def get_listing_result(self, result_id: uuid.UUID) -> dict:
+        result = self._repository.get_result(result_id)
         if result is None:
             raise NotFoundError("That result doesn't exist, or it isn't yours to view.")
         return result
