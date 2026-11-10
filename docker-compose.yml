@@ -22,7 +22,7 @@ services:
     environment:
       # "db" is this compose file's database service name, not localhost.
       CARPRICE_DATABASE_URL: postgresql+psycopg://carprice_app:carprice_app@db:5432/carprice
-      CARPRICE_MODEL_PATH: /models/car_price_model_knn.joblib
+      CARPRICE_MODEL_PATH: /models/car_price_model_gb_shared.joblib
     volumes:
       # The trained model is git-ignored and large, so it is mounted, not baked into the image.
       # Retraining overwrites the file; restart the api container to load it.

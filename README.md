@@ -63,7 +63,7 @@ make api-run       # http://localhost:8000/docs
 make api-test      # runs against SQLite instead (see note below), Postgres not required
 ```
 
-- `POST /api/v1/pricing/estimate` - price estimate with a +/-10% range and reliability warnings
+- `POST /api/v1/pricing/estimate` - price estimate with a range, reliability warnings and `drivers`: the attributes that pushed the price up and the EUR each added (exact Shapley values; GB model only)
 - `GET /api/v1/catalog` - valid brands, models, years and enum values
 - `GET /api/v1/history` - past estimates, most recent first (`?limit=`, default 50, max 200)
 
@@ -77,7 +77,7 @@ only ever talks to SQLAlchemy. **Tests use a temporary SQLite file instead** (se
 Docker running to pass, and SQLite is real enough for the ORM code exercised in every backend
 test to be genuinely tested, not mocked away.
 
-Config: `CARPRICE_MODEL_PATH` (default `models/car_price_model_v2.joblib`),
+Config: `CARPRICE_MODEL_PATH` (default `models/car_price_model_gb_shared.joblib`),
 `CARPRICE_PRICE_RANGE_PCT`, `CARPRICE_CORS_ORIGINS`, `CARPRICE_DATABASE_URL`. Both the model
 and the database degrade gracefully rather than crashing the app: if the model file is
 missing, `/health` reports `degraded` and pricing/catalog return 503; if the database is

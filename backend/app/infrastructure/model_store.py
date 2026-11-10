@@ -4,6 +4,7 @@ The artifact is the joblib bundle written by notebooks/car_price_model.ipynb. Ev
 the API needs to know about the model (valid years, known brands/models) is read from it,
 so retraining never requires touching API code.
 """
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,33 @@ class PricePrediction:
     low_eur: float | None
     high_eur: float | None
     relative_spread: float | None  # (high - low) / price_eur; a real confidence signal
+
+
+@dataclass(frozen=True)
+class PriceExplanation:
+    """Exact Shapley attribution of the price over the car's attributes, in EUR.
+
+    baseline_eur + sum(impacts_eur.values()) == the model's price for the car.
+    """
+    baseline_eur: float                 # what the model predicts when it knows none of the attributes
+    impacts_eur: dict[str, float]       # attribute key -> EUR it adds to (or removes from) the baseline
+
+
+# Model columns that together make up one user-facing attribute. brand and model are one
+# attribute (a Golf's price is not separable from "Volkswagen"); the year/power columns
+# differ between model files. Columns not listed here (e.g. the constant energy_label) are
+# held at the car's own value and never get an impact.
+_ATTRIBUTE_COLUMNS: dict[str, tuple[str, ...]] = {
+    "brand_model": ("brand", "model"),
+    "fuel": ("fuel",),
+    "transmission": ("transmission",),
+    "body": ("body",),
+    "year": ("year", "car_age"),
+    "mileage_km": ("mileage_km",),
+    "num_options": ("num_options",),
+    "power": ("power_kw", "power_pk"),
+    "doors": ("doors",),
+}
 
 
 @dataclass(frozen=True)
@@ -67,6 +95,52 @@ class ModelArtifact:
         low, high = (float(v) for v in np.percentile(per_tree, [10, 90]))
         relative_spread = (high - low) / price if price > 0 else None
         return PricePrediction(price_eur=price, low_eur=low, high_eur=high, relative_spread=relative_spread)
+
+    def explain(self, features: pd.DataFrame) -> PriceExplanation | None:
+        """Why this price? Exact Shapley values, computed from the model alone.
+
+        Baseline = the car with every attribute blanked out (NaN). HistGradientBoosting handles
+        missing values natively, so "attribute unknown" is a real input to it, and the baseline
+        needs no training data stored in the artifact. For each of the ~9 attributes we average
+        its marginal effect on the EUR price over every order in which attributes can be revealed,
+        which needs only 2**9 = 512 predictions, done as one batch. The shap package is not used:
+        its TreeExplainer doesn't support sklearn's HistGradientBoosting, and with this few
+        attributes the exact computation is cheap.
+
+        Returns None for model types where "attribute missing" isn't a meaningful input.
+        """
+        steps = getattr(self.pipeline, "named_steps", None)
+        final = list(steps.values())[-1] if steps else None
+        if final is None or not type(final).__name__.startswith("HistGradientBoosting"):
+            return None
+
+        columns = [*self.categorical, *self.numeric]
+        X = features[columns].copy()
+        X[list(self.numeric)] = X[list(self.numeric)].astype(float)  # so they can hold NaN
+
+        groups = {
+            name: [c for c in cols if c in columns]
+            for name, cols in _ATTRIBUTE_COLUMNS.items()
+        }
+        groups = {name: cols for name, cols in groups.items() if cols}
+        names = list(groups)
+        g = len(names)
+
+        coalitions = np.arange(1 << g)  # bit j set -> attribute j is "known"
+        batch = pd.concat([X] * len(coalitions), ignore_index=True)
+        for j, name in enumerate(names):
+            unknown = ((coalitions >> j) & 1) == 0
+            batch.loc[unknown, groups[name]] = np.nan
+        price = np.exp(self.pipeline.predict(batch))
+
+        factorial = [math.factorial(k) for k in range(g + 1)]
+        impacts: dict[str, float] = {}
+        for j, name in enumerate(names):
+            without = coalitions[((coalitions >> j) & 1) == 0]
+            size = np.array([bin(int(m)).count("1") for m in without])
+            weight = np.array([factorial[k] * factorial[g - k - 1] / factorial[g] for k in size])
+            impacts[name] = float(np.sum(weight * (price[without | (1 << j)] - price[without])))
+        return PriceExplanation(baseline_eur=float(price[0]), impacts_eur=impacts)
 
 
 def load_model_artifact(path: Path) -> ModelArtifact:

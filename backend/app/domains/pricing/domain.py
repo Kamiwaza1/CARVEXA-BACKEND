@@ -50,6 +50,14 @@ class CarSpec:
 
 
 @dataclass(frozen=True)
+class PriceDriver:
+    """An attribute of the car that raised the estimate, and by how much."""
+    attribute: str      # brand_model, year, mileage_km, fuel, transmission, body, num_options, power, doors
+    value: str          # the car's value for it, as shown to the user
+    impact_eur: int     # always > 0: only attributes that push the price up are reported
+
+
+@dataclass(frozen=True)
 class PriceEstimate:
     price_eur: int
     low_eur: int
@@ -60,3 +68,6 @@ class PriceEstimate:
     # predictions. Not just a display number — listing evaluation (domains/listing) uses
     # this to refuse to call a listing over/underpriced when the model itself is too unsure.
     confidence_spread_pct: float | None = None
+    # What pushed the price up, largest effect first. Empty when nothing did or when the
+    # deployed model type can't explain itself.
+    drivers: tuple[PriceDriver, ...] = ()

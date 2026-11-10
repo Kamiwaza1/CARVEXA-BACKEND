@@ -53,6 +53,12 @@ class CarSpecRequest(BaseModel):
         return v
 
 
+class PriceDriverResponse(BaseModel):
+    attribute: str = Field(description="brand_model, year, mileage_km, fuel, transmission, body, num_options, power or doors")
+    value: str = Field(description="The car's value for this attribute")
+    impact_eur: int = Field(gt=0, description="EUR this attribute adds to the estimate")
+
+
 class PriceEstimateResponse(BaseModel):
     estimated_price_eur: int = Field(description="Point estimate of the asking price")
     range_low_eur: int
@@ -69,5 +75,12 @@ class PriceEstimateResponse(BaseModel):
             "(range_high - range_low) / estimated_price, from how much the model's own "
             "trees disagree with each other. Higher = less reliable. None if the deployed "
             "model type doesn't expose this."
+        ),
+    )
+    drivers: list[PriceDriverResponse] = Field(
+        default_factory=list,
+        description=(
+            "Attributes that push the estimate up, largest effect first. Empty if the deployed "
+            "model type can't explain itself."
         ),
     )

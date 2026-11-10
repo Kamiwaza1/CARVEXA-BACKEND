@@ -4,8 +4,32 @@ Works purely in domain terms (CarSpec in, PriceEstimate out) — it never sees a
 model artifact directly, only the repository.
 """
 from app.domains.pricing.dao import PricingRepository
-from app.domains.pricing.domain import CarSpec, PriceEstimate
+from app.domains.pricing.domain import CarSpec, PriceDriver, PriceEstimate
 from app.infrastructure.model_store import HIGH_UNCERTAINTY_THRESHOLD
+
+
+def _display_value(spec: CarSpec, attribute: str) -> str | None:
+    """The car's value for an attribute as shown to the user; None if the user didn't give one."""
+    match attribute:
+        case "brand_model":
+            return f"{spec.brand} {spec.model}"
+        case "year":
+            return str(spec.year)
+        case "mileage_km":
+            return f"{spec.mileage_km:,} km"
+        case "fuel":
+            return spec.fuel.value
+        case "transmission":
+            return spec.transmission.value
+        case "body":
+            return spec.body.value
+        case "num_options":
+            return str(spec.num_options) if spec.num_options is not None else "typical"
+        case "power":
+            return f"{spec.power_kw:g} kW" if spec.power_kw is not None else None
+        case "doors":
+            return str(spec.doors) if spec.doors is not None else None
+    return None
 
 
 class PricingService:
@@ -38,6 +62,17 @@ class PricingService:
                 "likely rare in the training data; treat this estimate as a rough guess."
             )
 
+        explanation = self._repository.explain(spec)
+        drivers: tuple[PriceDriver, ...] = ()
+        if explanation is not None:
+            # Only what pushes the price UP, largest first. Attributes the user didn't provide
+            # (power, doors) have nothing to show, and an impact that rounds to 0 isn't a driver.
+            drivers = tuple(
+                PriceDriver(attribute=name, value=value, impact_eur=round(impact))
+                for name, impact in sorted(explanation.impacts_eur.items(), key=lambda kv: -kv[1])
+                if round(impact) > 0 and (value := _display_value(spec, name)) is not None
+            )
+
         return PriceEstimate(
             price_eur=round(prediction.price_eur),
             low_eur=round(low_eur),
@@ -45,4 +80,5 @@ class PricingService:
             warnings=tuple(warnings),
             model_version=self._repository.version,
             confidence_spread_pct=prediction.relative_spread,
+            drivers=drivers,
         )

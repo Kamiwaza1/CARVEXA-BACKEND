@@ -9,7 +9,7 @@ would be tested against a fixture, without going through the full repository obj
 import pandas as pd
 
 from app.domains.pricing.domain import Body, CarSpec, Fuel, Transmission
-from app.infrastructure.model_store import ModelArtifact, PricePrediction
+from app.infrastructure.model_store import ModelArtifact, PriceExplanation, PricePrediction
 
 KW_TO_PK = 1.35962  # 1 kW in metric horsepower
 CURRENT_YEAR = 2026  # only for model files that still have the car_age feature
@@ -106,3 +106,8 @@ class PricingRepository:
         warnings), where warnings flags things like an unrecognised brand or model."""
         features, warnings = build_features(spec, self._artifact)
         return self._artifact.predict(features), warnings
+
+    def explain(self, spec: CarSpec) -> PriceExplanation | None:
+        """Per-attribute EUR impact on the price, or None if the model type can't provide it."""
+        features, _ = build_features(spec, self._artifact)
+        return self._artifact.explain(features)
